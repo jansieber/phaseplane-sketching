@@ -219,7 +219,7 @@ hr.sepl{border:0;border-top:1px solid var(--line);margin:10px -12px}
   <tr><td><b>Select</b> <kbd>V</kbd></td><td>Click or drag a rectangle to select; <kbd>Shift</kbd> adds. Drag to move. Corner handles scale uniformly (<kbd>Shift</kbd>: free, <kbd>Alt</kbd>: about the centre), edge handles stretch one direction, the round handle on top rotates (<kbd>Shift</kbd>: 15° steps).</td></tr>
   <tr><td>Nodes</td><td>A single selected curve shows its Bézier nodes (squares) and handles (dots). Drag them; <kbd>Alt</kbd>-drag a handle to break smoothness. Double-click a curve to insert a node, double-click a node to toggle smooth/corner, select a node and press <kbd>Del</kbd> (or use the <b>✕ Delete node</b> bar shown next to a selected node) to remove it, or <kbd>X</kbd> to <b>split</b> the trajectory there into two (e.g. to show separatrix splitting; drag the new ends apart – dropping a free end back on the other's free start joins them again). On a periodic orbit, <kbd>X</kbd> opens the orbit into a trajectory, and the panel button <b>Saddle-node here</b> also puts a saddle-node into the gap (saddle-node on an invariant circle). Dragging a bound end of a trajectory detaches it; drop it near a target to re-attach.</td></tr>
   <tr><td>Saddles</td><td>Select a saddle and drag the diamond handles to rotate it or change the angle between its eigendirections.</td></tr>
-  <tr><td>Tablet</td><td><b>Pen only</b> (toolbar; switched on automatically when a pen is first used): finger and palm touches are ignored, two fingers pan and zoom. A stroke always follows only the contact that started it. With pen or finger, nodes and handles have larger tap areas, and a double-tap next to a node selects it instead of inserting one.</td></tr>
+  <tr><td>Tablet</td><td><b>Pen only</b> (toolbar; switched on automatically when a pen is first used): finger and palm touches are ignored, two fingers pan and zoom. A stroke always follows only the contact that started it. With pen or finger, nodes and handles have larger tap areas, and a double-tap next to a node selects it instead of inserting one. The round four-arrow grip below a selection box moves the selection (when nodes and handles cover the curve).</td></tr>
   <tr><td>Keys</td><td><kbd>Del</kbd> delete, <kbd>Ctrl+D</kbd> duplicate (never refused, so you can drag the copy into place), <kbd>S</kbd> simplify, <kbd>R</kbd> reverse trajectory/orbit, <kbd>Ctrl+A</kbd> select all, arrow keys nudge, <kbd>Ctrl+Z</kbd>/<kbd>Ctrl+Shift+Z</kbd> undo/redo, <kbd>Esc</kbd> back to Select.</td></tr>
   <tr><td>View</td><td>Mouse wheel zooms around the cursor; pan with <kbd>Space</kbd>+drag, the middle mouse button or the hand tool <kbd>H</kbd>; <kbd>0</kbd> fits the drawing.</td></tr>
   </table>
@@ -790,7 +790,13 @@ function renderOverlay(){const k=st.view.k;let s='';
       for(const [nm,x,y] of hs){if((nm==='n'||nm==='s')&&x1-x0<30)continue;if((nm==='e'||nm==='w')&&y1-y0<30)continue;
         const cur={nw:'nwse',se:'nwse',ne:'nesw',sw:'nesw',n:'ns',s:'ns',e:'ew',w:'ew'}[nm];
         s+=`<rect data-h="sc:${nm}" x="${f2(x-4.5)}" y="${f2(y-4.5)}" width="9" height="9" fill="${SELC}" style="cursor:${cur}-resize"/>`;}
-      s+=`<path d="M${f2(xm)} ${f2(y0)}L${f2(xm)} ${f2(y0-22)}" stroke="${SELC}"/><circle data-h="rot" cx="${f2(xm)}" cy="${f2(y0-26)}" r="5" fill="#fff" stroke="${SELC}" stroke-width="1.5" style="cursor:grab"/>`;}}}
+      s+=`<path d="M${f2(xm)} ${f2(y0)}L${f2(xm)} ${f2(y0-22)}" stroke="${SELC}"/><circle data-h="rot" cx="${f2(xm)}" cy="${f2(y0-26)}" r="5" fill="#fff" stroke="${SELC}" stroke-width="1.5" style="cursor:grab"/>`;
+      /* move grip below the box: drags the whole selection (useful when nodes and handles cover the curve) */
+      const gy=y1+28,a=4.5,t=2.2;
+      s+=`<g><path d="M${f2(xm)} ${f2(y1)}L${f2(xm)} ${f2(gy-11)}" stroke="${SELC}"/><circle data-h="mv" style="cursor:move" cx="${f2(xm)}" cy="${f2(gy)}" r="${st.touchUI?14:11}" fill="transparent"/>`+
+        `<circle data-h="mv" style="cursor:move" cx="${f2(xm)}" cy="${f2(gy)}" r="10" fill="#fff" stroke="${SELC}" stroke-width="1.5"/>`+
+        `<path d="M${f2(xm-a-t)} ${f2(gy)}H${f2(xm+a+t)}M${f2(xm)} ${f2(gy-a-t)}V${f2(gy+a+t)}" stroke="${SELC}" stroke-width="1.4"/>`+
+        `<path d="M${f2(xm-a-t-1)} ${f2(gy)}l${t+1} -${t}v${2*t}zM${f2(xm+a+t+1)} ${f2(gy)}l-${t+1} -${t}v${2*t}zM${f2(xm)} ${f2(gy-a-t-1)}l-${t} ${t+1}h${2*t}zM${f2(xm)} ${f2(gy+a+t+1)}l-${t} -${t+1}h${2*t}z" fill="${SELC}"/></g>`;}}}
   const dr=st.drag;
   {/* node bar: delete / smooth-corner for the selected node (reachable without a keyboard) */
     const nb=$('nodeBar'),sn=st.selNode,el=sn&&els.length===1&&els[0].id===sn.id&&hasNodes(els[0])?els[0]:null;
@@ -803,7 +809,8 @@ function renderOverlay(){const k=st.view.k;let s='';
         if(el.closed||j>0)obs.push([w2s({x:m.x+m.ix,y:m.y+m.iy}),own?20:1]);if(el.closed||j<n-1)obs.push([w2s({x:m.x+m.ox,y:m.y+m.oy}),own?20:1]);});
       /* the selection box handles (scale squares and rotate circle) */
       {const b=unionBox(els);if(b&&showBox(els)){const A=w2s({x:b.x0,y:b.y0}),B=w2s({x:b.x1,y:b.y1});const x0=A.x-6,y0=A.y-6,x1=B.x+6,y1=B.y+6,xm=(x0+x1)/2,ym=(y0+y1)/2;
-        for(const [x,y] of [[x0,y0],[x1,y0],[x0,y1],[x1,y1],[xm,y0],[xm,y1],[x0,ym],[x1,ym],[xm,y0-26]])obs.push([{x,y},3]);}}
+        for(const [x,y] of [[x0,y0],[x1,y0],[x0,y1],[x1,y1],[xm,y0],[xm,y1],[x0,ym],[x1,ym],[xm,y0-26]])obs.push([{x,y},3]);
+        for(const dx of [-10,0,10])obs.push([{x:xm+dx,y:y1+28},6]);}}
       /* try eight positions around the node (below first) and take the one covering the least */
       let best=null;
       outer:for(const gap of [18,50,90,140])for(const deg of [90,45,135,0,180,315,225,270]){const a=deg*D2R,c=Math.cos(a),sn_=Math.sin(a);
@@ -1012,7 +1019,8 @@ function downSelect(e,p){
       st.drag=d;renderOverlay();if(kind==='node')renderPanel();return;}
     if(kind==='sc'||kind==='rot'){const els=selEls(),b=unionBox(els);
       st.drag={type:kind==='sc'?'scale':'rotate',handle:arg,box:b,before,base:JSON.parse(before),p0:p,ids:[...st.sel]};return;}
-    if(kind==='eqrot'||kind==='eqspread'){st.drag={type:kind,id:el.id,before};return;}}
+    if(kind==='eqrot'||kind==='eqspread'){st.drag={type:kind,id:el.id,before};return;}
+    if(kind==='mv'){st.drag={type:'move',before,base:JSON.parse(before),p0:p,moved:false,ids:[...st.sel]};return;}}
   const id=hitId(e.target);
   if(id!=null){if(e.shiftKey){if(st.sel.has(id))st.sel.delete(id);else st.sel.add(id);}
     else if(!st.sel.has(id)){st.sel=new Set([id]);}

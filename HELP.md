@@ -34,6 +34,7 @@ A browser tool for sketching qualitative phase portraits of planar flows, the ki
 
 * **Pen only** (toolbar checkbox): only the pen draws and edits. Finger and palm touches are ignored, so a resting wrist cannot add points or nodes. Two fingers pan and zoom the view (pinch to zoom). It switches on automatically the first time the pen is used; untick it to draw with a finger again. The setting is remembered.
 * Regardless of this setting, a stroke or drag follows only the contact that started it; a second contact during the stroke is ignored.
+* **Move grip:** a selection shows a round four-arrow grip below its box (opposite the rotate handle). Drag it to move the selection, which helps when nodes and handles cover most of a curve.
 * With a pen or finger, nodes and handles have larger invisible tap areas (the visible marks stay small), and a double-tap close to a node or handle selects that node instead of inserting a new one. Double-tap the curve away from existing nodes to insert one.
 * Pen curves can be finished with the **✓ Finish** bar at the top (see the Bézier pen and Annotation tools), and the straight-line constraint for annotations is a panel checkbox, so no keyboard is needed for either.
 * **Detaching ends:** dragging an attached end of a trajectory detaches it; drop it near a target to re-attach. An end attached to a sink, source or node sector has no handle; use *Detach end* in the panel.

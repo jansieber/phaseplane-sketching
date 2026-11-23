@@ -270,6 +270,14 @@ Follow-up:
 * Each candidate is scored by the weight of obstacles inside its rectangle (+10 px margin): the selected node 30, its handles 20 each, the other nodes and handles of the curve 1, the selection-box handles and rotate handle 3, plus 5 if it had to be clamped. The first candidate with score 0 wins, otherwise the lowest score.
 * Test: 12 random curves × 6 nodes with handles in all directions, including corners; the bar never covered the selected node or its handles.
 
+> Works on the boox, too. One new problem is that the generous catch for nodes now makes it hard to just shift the curve by grabbing it somewhere other than a node.
+> The general catch for nodes is quite helpful. May-be have an additional handle for dragging.
+
+* A first attempt shrank the node targets and showed handles on tablets only around the selected node. It was dropped at the user's request (the generous node catch is wanted).
+* Added instead: a **move grip** below the selection box, mirroring the rotate handle. It is a four-arrow circle at `y1 + 28` with a hit radius of 14 px on tablets (11 px otherwise). It is drawn whenever the box is shown. `data-h="mv"` starts the same `move` drag as grabbing an element.
+* `#overlay *` has `pointer-events: none`, so `data-h` must sit on the hit shapes themselves, not on a wrapping group.
+* The node bar treats the grip as an obstacle (weight 6).
+
 ---
 
 ## 2. Feasibility assessment (agreed scope)
