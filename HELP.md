@@ -28,7 +28,14 @@ A browser tool for sketching qualitative phase portraits of planar flows, the ki
 ## Editing
 
 * **Nodes:** a single selected curve shows its Bézier nodes (squares) and handles (dots). Drag them; `Alt`-drag a handle to break smoothness.
-* **Adding and removing nodes:** double-click a curve to insert a node, double-click a node to toggle smooth/corner, or select a node and press `Del` to remove it.
+* **Adding and removing nodes:** double-click a curve to insert a node, double-click a node to toggle smooth/corner, or select a node and press `Del` to remove it. Tapping a node also shows a small bar next to it with **Make smooth / Make corner** and **✕ Delete node**, and the right panel has a *Delete node* button, so no keyboard is needed.
+
+## Using a tablet with a pen (iPad and Apple Pencil)
+
+* **Pen only** (toolbar checkbox): only the pen draws and edits. Finger and palm touches are ignored, so a resting wrist cannot add points or nodes. Two fingers pan and zoom the view (pinch to zoom). It switches on automatically the first time the pen is used; untick it to draw with a finger again. The setting is remembered.
+* Regardless of this setting, a stroke or drag follows only the contact that started it; a second contact during the stroke is ignored.
+* With a pen or finger, nodes and handles have larger invisible tap areas (the visible marks stay small), and a double-tap close to a node or handle selects that node instead of inserting a new one. Double-tap the curve away from existing nodes to insert one.
+* Pen curves can be finished with the **✓ Finish** bar at the top (see the Bézier pen and Annotation tools), and the straight-line constraint for annotations is a panel checkbox, so no keyboard is needed for either.
 * **Detaching ends:** dragging an attached end of a trajectory detaches it; drop it near a target to re-attach. An end attached to a sink, source or node sector has no handle; use *Detach end* in the panel.
 * **Splitting** (`X` or the panel button *Split at node*): click a trajectory, click one of its inner square nodes, and press `X`. The trajectory is cut into two at that node.
   * The first part keeps the original start attachment and the second the end attachment; the new ends are free.

@@ -242,6 +242,27 @@ Implemented:
   * bindings to a converted orbit are cleared.
 * Compatibility: existing files export identically to Round 22. Round 22 opens files with annotations without errors but does not draw them.
 
+### Round 24
+> At the moment with the tablet I have difficulty deleting a bezier base point when in the curve editing tool. What is the interface for this? It is quite common that one accidentally adds base points to a curve while editing with the pen (one wants to select a handle but misses: this is interpreted as adding a base point).
+
+Answer: deleting needed the `Del` key. Accidental nodes come from the double-tap-to-insert, made likelier by the larger coarse-pointer double-tap tolerance from Round 17. Proposed: a delete-node button, no insertion next to nodes or handles, and larger tap targets.
+
+> Yes, these changes are useful. One other thing on a tablet with pen (ipad): the interface is not able to distinguish between pen tip and handwrist, creating random (eg) nodes when drawing curves. Is there any way to distinsguish between pen and handwrist?
+
+Answer: yes, through `PointerEvent.pointerType` (`'pen'` for the Apple Pencil, `'touch'` for fingers and palm). There was also a real bug: every `pointermove` updated the current drag regardless of which pointer sent it, so a wrist contact could inject points into a pen stroke, and a wrist `pointerdown` replaced the drag.
+
+Implemented:
+* Pointer routing through `ignorePtr(e, phase)` at the top of `pointerdown/move/up`:
+  * `st.ptr` holds the pointer that started the current action (set after `setPointerCapture`, cleared on `pointerup`); events from other pointers are ignored meanwhile;
+  * `pointercancel` of `st.ptr` is turned into a `pointerup`.
+* **Pen only** (`st.penOnly`, toolbar checkbox `cPenOnly`, stored in preferences):
+  * it is switched on automatically at the first `pointerType === 'pen'` event if never set before (`undefined`); a status message says so;
+  * in this mode, touch pointers go to `touchGesture` and never reach the editor. Two touches pan and zoom: the world point under the initial midpoint follows the midpoint, and the zoom factor is the distance ratio. One touch does nothing.
+* `st.touchUI` (set by any pen or touch event) makes `renderOverlay` add transparent r = 12 px targets for handles and then nodes (nodes on top), beneath the visible marks.
+* `onDouble` with a coarse pointer: if a node, or one of its handles, of the single selected curve lies within 22 px (`nearNodeIdx`), that node is selected instead of inserting one or toggling smooth. Mouse behaviour is unchanged.
+* `#nodeBar`: a floating bar shown below the selected node (above it near the bottom edge) in the Select tool, with *Make smooth/corner* (`toggleSmooth`) and *✕ Delete node* (`deleteNode`). The element panel also gets *Delete node n* while a node is selected.
+* Compatibility: no file-format change; exports identical to Round 23.
+
 ---
 
 ## 2. Feasibility assessment (agreed scope)

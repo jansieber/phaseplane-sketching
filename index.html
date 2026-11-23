@@ -80,6 +80,9 @@ label.chk{display:inline-flex;align-items:center;gap:4px;cursor:pointer;user-sel
 #libList small{color:var(--muted)}
 #regionBar{position:absolute;display:flex;gap:4px;padding:4px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.15);z-index:5}
 #regionBar[hidden]{display:none}
+#nodeBar{position:absolute;display:flex;gap:4px;padding:4px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.15);z-index:5}
+#nodeBar[hidden]{display:none}
+#nodeBar button{padding:7px 11px}
 #print{display:none}
 .sws{display:flex;flex-wrap:wrap;gap:4px;flex:1}
 .sw{width:22px;height:22px;padding:0;border-radius:50%;border:1px solid #aab1bb;background:var(--c);position:relative;cursor:pointer;display:inline-block}
@@ -128,6 +131,7 @@ hr.sepl{border:0;border-top:1px solid var(--line);margin:10px -12px}
     <span class="sep"></span>
     <span class="grp"><label class="chk" title="Show background grid"><input type="checkbox" id="cGrid" checked>Grid</label>
     <label class="chk" title="Snap placed points to the grid"><input type="checkbox" id="cSnapGrid">Snap</label>
+    <label class="chk" title="Tablet: only the pen draws and edits; finger and palm touches are ignored (two fingers pan and zoom). Switched on automatically when a pen is first used."><input type="checkbox" id="cPenOnly">Pen only</label>
     <label class="chk" title="Magnetic attachment of trajectory ends"><input type="checkbox" id="cMagnet" checked>Magnet</label></span>
     <span class="sep"></span>
     <span class="grp"><label class="chk" title="Enforce structural stability: only hyperbolic elements and no saddle connections"><input type="checkbox" id="cSS" checked>Structurally stable</label>
@@ -157,6 +161,7 @@ hr.sepl{border:0;border-top:1px solid var(--line);margin:10px -12px}
       <g id="overlay"></g>
     </svg>
     <div id="penBar" hidden><button class="go" data-pen="ok" title="Finish the curve (Enter)">✓ Finish</button><button data-pen="back" title="Remove the last node (Backspace)">↶ Node</button><button data-pen="x" title="Discard the curve (Esc)">✕</button></div>
+    <div id="nodeBar" hidden><button data-nb="smooth">Smooth</button><button data-nb="del" title="Delete this node (Del)">✕ Delete node</button></div>
     <div id="regionBar" hidden><button data-rg="img">Copy image</button><button data-rg="sk">Copy sketch</button><button data-rg="x" title="Cancel (Esc)">✕</button></div>
   </main>
 
@@ -212,8 +217,9 @@ hr.sepl{border:0;border-top:1px solid var(--line);margin:10px -12px}
   <h4>Editing</h4>
   <table>
   <tr><td><b>Select</b> <kbd>V</kbd></td><td>Click or drag a rectangle to select; <kbd>Shift</kbd> adds. Drag to move. Corner handles scale uniformly (<kbd>Shift</kbd>: free, <kbd>Alt</kbd>: about the centre), edge handles stretch one direction, the round handle on top rotates (<kbd>Shift</kbd>: 15° steps).</td></tr>
-  <tr><td>Nodes</td><td>A single selected curve shows its Bézier nodes (squares) and handles (dots). Drag them; <kbd>Alt</kbd>-drag a handle to break smoothness. Double-click a curve to insert a node, double-click a node to toggle smooth/corner, select a node and press <kbd>Del</kbd> to remove it, or <kbd>X</kbd> to <b>split</b> the trajectory there into two (e.g. to show separatrix splitting; drag the new ends apart – dropping a free end back on the other's free start joins them again). On a periodic orbit, <kbd>X</kbd> opens the orbit into a trajectory, and the panel button <b>Saddle-node here</b> also puts a saddle-node into the gap (saddle-node on an invariant circle). Dragging a bound end of a trajectory detaches it; drop it near a target to re-attach.</td></tr>
+  <tr><td>Nodes</td><td>A single selected curve shows its Bézier nodes (squares) and handles (dots). Drag them; <kbd>Alt</kbd>-drag a handle to break smoothness. Double-click a curve to insert a node, double-click a node to toggle smooth/corner, select a node and press <kbd>Del</kbd> (or use the <b>✕ Delete node</b> bar shown next to a selected node) to remove it, or <kbd>X</kbd> to <b>split</b> the trajectory there into two (e.g. to show separatrix splitting; drag the new ends apart – dropping a free end back on the other's free start joins them again). On a periodic orbit, <kbd>X</kbd> opens the orbit into a trajectory, and the panel button <b>Saddle-node here</b> also puts a saddle-node into the gap (saddle-node on an invariant circle). Dragging a bound end of a trajectory detaches it; drop it near a target to re-attach.</td></tr>
   <tr><td>Saddles</td><td>Select a saddle and drag the diamond handles to rotate it or change the angle between its eigendirections.</td></tr>
+  <tr><td>Tablet</td><td><b>Pen only</b> (toolbar; switched on automatically when a pen is first used): finger and palm touches are ignored, two fingers pan and zoom. A stroke always follows only the contact that started it. With pen or finger, nodes and handles have larger tap areas, and a double-tap next to a node selects it instead of inserting one.</td></tr>
   <tr><td>Keys</td><td><kbd>Del</kbd> delete, <kbd>Ctrl+D</kbd> duplicate (never refused, so you can drag the copy into place), <kbd>S</kbd> simplify, <kbd>R</kbd> reverse trajectory/orbit, <kbd>Ctrl+A</kbd> select all, arrow keys nudge, <kbd>Ctrl+Z</kbd>/<kbd>Ctrl+Shift+Z</kbd> undo/redo, <kbd>Esc</kbd> back to Select.</td></tr>
   <tr><td>View</td><td>Mouse wheel zooms around the cursor; pan with <kbd>Space</kbd>+drag, the middle mouse button or the hand tool <kbd>H</kbd>; <kbd>0</kbd> fits the drawing.</td></tr>
   </table>
@@ -761,6 +767,10 @@ function renderOverlay(){const k=st.view.k;let s='';
   const els=selEls();
   if(st.tool==='select'){
     if(els.length===1&&hasNodes(els[0])){const el=els[0],n=el.nodes.length;
+      if(st.touchUI){/* invisible, larger tap targets for pen and finger (node targets above handle targets) */
+        const T=(attr,q)=>`<circle ${attr} cx="${f2(q.x)}" cy="${f2(q.y)}" r="12" fill="transparent"/>`;
+        el.nodes.forEach((nd,i)=>{if(el.closed||i>0)s+=T(`data-h="hin:${i}"`,w2s({x:nd.x+nd.ix,y:nd.y+nd.iy}));if(el.closed||i<n-1)s+=T(`data-h="hout:${i}"`,w2s({x:nd.x+nd.ox,y:nd.y+nd.oy}));});
+        el.nodes.forEach((nd,i)=>{if(el.type==='traj'){const w=i===0?'start':i===n-1?'end':null;if(w&&el[w]&&el[w].port==='c')return;}s+=T(`data-h="node:${i}"`,w2s(nd));});}
       el.nodes.forEach((nd,i)=>{const p=w2s(nd);
         const showIn=el.closed||i>0,showOut=el.closed||i<n-1;
         if(showIn){const h=w2s({x:nd.x+nd.ix,y:nd.y+nd.iy});s+=`<path d="M${P(p)}L${P(h)}" stroke="${SELC}" stroke-width="1"/>`+H(`data-h="hin:${i}"`,h.x,h.y,'c');}
@@ -782,6 +792,13 @@ function renderOverlay(){const k=st.view.k;let s='';
         s+=`<rect data-h="sc:${nm}" x="${f2(x-4.5)}" y="${f2(y-4.5)}" width="9" height="9" fill="${SELC}" style="cursor:${cur}-resize"/>`;}
       s+=`<path d="M${f2(xm)} ${f2(y0)}L${f2(xm)} ${f2(y0-22)}" stroke="${SELC}"/><circle data-h="rot" cx="${f2(xm)}" cy="${f2(y0-26)}" r="5" fill="#fff" stroke="${SELC}" stroke-width="1.5" style="cursor:grab"/>`;}}}
   const dr=st.drag;
+  {/* node bar: delete / smooth-corner for the selected node (reachable without a keyboard) */
+    const nb=$('nodeBar'),sn=st.selNode,el=sn&&els.length===1&&els[0].id===sn.id&&hasNodes(els[0])?els[0]:null;
+    if(st.tool==='select'&&el&&el.nodes[sn.i]&&!dr){nb.hidden=false;const nd=el.nodes[sn.i],q=w2s(nd);
+      nb.querySelector('[data-nb="smooth"]').textContent=nd.smooth?'Make corner':'Make smooth';
+      const W=svg.clientWidth,H=svg.clientHeight,bw=nb.offsetWidth,bh=nb.offsetHeight;let bx=q.x+16,by=q.y+18;if(by+bh>H-4)by=q.y-bh-18;if(bx+bw>W-4)bx=q.x-bw-16;
+      nb.style.left=clamp(bx,4,Math.max(4,W-bw-4))+'px';nb.style.top=clamp(by,4,Math.max(4,H-bh-4))+'px';}
+    else nb.hidden=true;}
   {const rg=dr&&dr.type==='region'?{x:Math.min(dr.p0.x,dr.p1.x),y:Math.min(dr.p0.y,dr.p1.y),w:Math.abs(dr.p1.x-dr.p0.x),h:Math.abs(dr.p1.y-dr.p0.y)}:st.region;
     const bar=$('regionBar');
     if(rg&&st.tool==='region'){const A=w2s(rg),B=w2s({x:rg.x+rg.w,y:rg.y+rg.h});
@@ -923,15 +940,37 @@ function toWorld(e){const r=svg.getBoundingClientRect();return {x:(e.clientX-r.l
 function gsnap(p){if(!st.snapGrid)return p;const g=10;return {x:Math.round(p.x/g)*g,y:Math.round(p.y/g)*g};}
 function hitId(target){const g=target.closest&&target.closest('[data-id]');return g?+g.dataset.id:null;}
 
+/* Pointer routing.
+   • Only the pointer that started the current action is followed; other contacts (e.g. a resting wrist) are ignored until it ends.
+   • "Pen only" (st.penOnly; switched on the first time a pen is used): touch contacts never draw or edit; two touching fingers
+     pan and zoom the view. */
+const touchPts=new Map();let gesture=null;
+function touchGesture(e,phase){const r=svg.getBoundingClientRect();
+  if(phase==='down')touchPts.set(e.pointerId,{x:e.clientX-r.left,y:e.clientY-r.top});
+  else if(phase==='move'){if(!touchPts.has(e.pointerId))return;touchPts.set(e.pointerId,{x:e.clientX-r.left,y:e.clientY-r.top});}
+  else touchPts.delete(e.pointerId);
+  const pts=[...touchPts.values()];
+  if(pts.length<2){gesture=null;return;}
+  const [a,b]=pts,c={x:(a.x+b.x)/2,y:(a.y+b.y)/2},dd=Math.max(10,Math.hypot(a.x-b.x,a.y-b.y));
+  if(!gesture||phase!=='move'){gesture={w:{x:st.view.x+c.x/st.view.k,y:st.view.y+c.y/st.view.k},k0:st.view.k,d0:dd};return;}
+  const k=clamp(gesture.k0*dd/gesture.d0,0.05,40);st.view.k=k;st.view.x=gesture.w.x-c.x/k;st.view.y=gesture.w.y-c.y/k;schedule();}
+function ignorePtr(e,phase){
+  if(e.pointerType==='pen'&&st.penOnly===undefined){st.penOnly=true;savePrefs();$('cPenOnly').checked=true;
+    setMsg('Pen detected: finger and palm touches no longer draw or edit (two fingers pan and zoom). Switch off with “Pen only” in the toolbar.');}
+  if(e.pointerType==='pen'||e.pointerType==='touch')st.touchUI=true;
+  if(st.penOnly&&e.pointerType==='touch'){touchGesture(e,phase);return true;}
+  if(st.ptr!=null&&e.pointerId!==st.ptr)return true;
+  return false;}
 svg.addEventListener('pointerdown',e=>{
   if(e.target.closest&&e.target.closest('.menu'))return;
+  if(ignorePtr(e,'down'))return;
   closeMenus();
   const now=performance.now(),ld=st.lastDown;
   const coarse=e.pointerType==='pen'||e.pointerType==='touch';
   const dbl=e.button===0&&ld&&now-ld.t<(coarse?480:380)&&Math.hypot(e.clientX-ld.x,e.clientY-ld.y)<(coarse?16:6);
   st.lastDown=null;st.downAt=dbl?null:{t:now,x:e.clientX,y:e.clientY};st.coarse=coarse;
   if(dbl&&!st.space&&st.tool!=='pan'){st.drag=null;onDouble(e);return;}
-  svg.setPointerCapture(e.pointerId);
+  svg.setPointerCapture(e.pointerId);st.ptr=e.pointerId;
   const p=toWorld(e);
   if(e.button===1||st.space||st.tool==='pan'){st.drag={type:'pan',sx:e.clientX,sy:e.clientY,vx:st.view.x,vy:st.view.y};svg.style.cursor='grabbing';e.preventDefault();return;}
   if(e.button!==0)return;
@@ -968,6 +1007,7 @@ function downSelect(e,p){
   st.panelDirty=true;st.drag={type:'marquee',p0:p,p1:p,add:e.shiftKey,prev:new Set(st.sel)};refresh();}
 
 svg.addEventListener('pointermove',e=>{
+  if(ignorePtr(e,'move'))return;
   const p=toWorld(e);st.mouse=p;const d=st.drag;
   if(!d){if(st.pen){let q=p;if(st.pen.kind==='annot'&&st.pen.nodes.length&&(st.annotStraight||e.shiftKey))q=straightFrom(st.pen.nodes[st.pen.nodes.length-1],gsnap(p));
       st.pen.ghost={x:q.x,y:q.y,ix:0,iy:0,ox:0,oy:0};const m=st.pen.kind==='annot'?null:penEndSnap(p);st.magnets=m?[m]:[];renderOverlay();}
@@ -1007,7 +1047,9 @@ svg.addEventListener('pointermove',e=>{
       if(nd.smooth){const L=Math.hypot(nd[ox],nd[oy]);const u=vnorm(v);if(L>1e-6){nd[ox]=-u.x*L;nd[oy]=-u.y*L;}}}
     schedule();return;}
 });
-svg.addEventListener('pointerup',e=>{const d=st.drag;st.drag=null;
+svg.addEventListener('pointercancel',e=>{if(st.penOnly&&e.pointerType==='touch'){touchGesture(e,'up');return;}
+  if(e.pointerId===st.ptr)svg.dispatchEvent(new PointerEvent('pointerup',{pointerId:e.pointerId,pointerType:e.pointerType,clientX:e.clientX,clientY:e.clientY,bubbles:true}));});
+svg.addEventListener('pointerup',e=>{if(ignorePtr(e,'up'))return;st.ptr=null;const d=st.drag;st.drag=null;
   const da=st.downAt;st.lastDown=(da&&Math.hypot(e.clientX-da.x,e.clientY-da.y)<(st.coarse?12:6))?da:null;
   if(!d)return;
   if(d.type==='pan'){svg.style.cursor=st.tool==='pan'?'grab':st.tool==='select'?'default':'crosshair';return;}
@@ -1024,11 +1066,21 @@ svg.addEventListener('pointerup',e=>{const d=st.drag;st.drag=null;
     if(d.which&&d.snap&&!d.snap.fail){const el=byId(d.id);applySnap(el,d.which,d.snap);}
     if(d.moved)commit(d.before,d.which&&d.snap&&!d.snap.fail?(d.snap.join?'Trajectories joined':'Attached'):'Edited');else refresh();return;}
 });
+/* index of the node whose square or handles lie within px screen pixels of p, or null */
+function nearNodeIdx(el,p,px){const r=px/st.view.k;let best=null,bd=r;
+  el.nodes.forEach((nd,i)=>{for(const q of [nd,{x:nd.x+nd.ix,y:nd.y+nd.iy},{x:nd.x+nd.ox,y:nd.y+nd.oy}]){const d=vdist(q,p);if(d<bd){bd=d;best=i;}}});return best;}
+function toggleSmooth(el,i){const before=snapshot();const nd=el.nodes[i];nd.smooth=!nd.smooth;
+  if(nd.smooth){const a=vnorm({x:nd.ox-nd.ix,y:nd.oy-nd.iy});const li=Math.hypot(nd.ix,nd.iy)||20,lo=Math.hypot(nd.ox,nd.oy)||20;
+    nd.ix=-a.x*li;nd.iy=-a.y*li;nd.ox=a.x*lo;nd.oy=a.y*lo;}
+  commit(before,nd.smooth?'Node made smooth':'Node made a corner');}
 function onDouble(e){
   if(st.tool==='pen'||(st.tool==='annot'&&st.pen)){finishPen(true);return;}
   if(st.tool!=='select')return;const p=toWorld(e);
   const tgt=document.elementFromPoint(e.clientX,e.clientY)||e.target;
   const h=tgt.closest&&tgt.closest('[data-h]');
+  if(st.coarse){/* pen/finger: a double-tap near a node or handle (a missed handle) selects that node instead of inserting one */
+    const el=selEls()[0];if(el&&selEls().length===1&&hasNodes(el)){const i=nearNodeIdx(el,p,22);
+      if(i!=null){st.selNode={id:el.id,i};st.panelDirty=true;refresh();return;}}}
   if(h&&h.dataset.h.startsWith('node:')){const el=selEls()[0];const i=+h.dataset.h.split(':')[1];const before=snapshot();
     const nd=el.nodes[i];nd.smooth=!nd.smooth;
     if(nd.smooth){const a=vnorm({x:nd.ox-nd.ix,y:nd.oy-nd.iy});const li=Math.hypot(nd.ix,nd.iy)||20,lo=Math.hypot(nd.ox,nd.oy)||20;
@@ -1461,6 +1513,7 @@ function renderPanel(){const box=$('props');const els=selEls();let h='';
     else if(el.type==='fill'){h+=`<p class="hint">Decorative background region${(el.holes||[]).length?` with ${el.holes.length} hole${el.holes.length>1?'s':''}`:''}. It is ignored by the magnet and the consistency checks. Drag it to move it; its outline nodes can be edited like any curve.</p>`;}
     h+=styleRows([el]);
     if(el.type==='fill')h+=`<div class="btns"><button data-act="back">Send to back</button><button data-act="front">Bring to front</button></div>`;
+    if(hasNodes(el)&&st.selNode&&st.selNode.id===el.id&&el.nodes[st.selNode.i])h+=`<div class="btns"><button data-act="delnode">Delete node ${st.selNode.i+1}</button></div>`;
     h+=`<div class="btns">${hasNodes(el)?'<button data-act="simp">Simplify (S)</button>':''}<button data-act="dup">Duplicate</button><button data-act="del">Delete</button></div>`;}
   box.innerHTML=h;}
 $('props').addEventListener('change',e=>{const t=e.target;
@@ -1493,6 +1546,7 @@ $('props').addEventListener('click',e=>{const ds=e.target.dataset||{};
   const a=ds.act;if(!a)return;
   if(a==='back'||a==='front'){const el=selEls()[0];if(!el)return;const before=snapshot();doc.elements=doc.elements.filter(x=>x!==el);
     if(a==='back')doc.elements.unshift(el);else doc.elements.push(el);commit(before,a==='back'?'Sent to back':'Brought to front');return;}
+  if(a==='delnode'){if(st.selNode)deleteNode();return;}
   if(a==='toAnnot'||a==='toDyn'){convertSelected(a==='toAnnot');return;}
   if(a==='snic'){const sn=st.selNode,el=sn&&byId(sn.id);if(el&&el.type==='cycle')splitCycle(el,sn.i,true);return;}
   if(a==='split')splitAtNode();else if(a==='simp')simplifySelected();else if(a==='del')deleteSelection();else if(a==='dup')duplicateSelection();else if(a==='rev')reverseSelected();
@@ -1651,6 +1705,9 @@ async function copyImage(rect){if(!doc.elements.length){setMsg('Nothing to copy 
   catch(err){const blob=await p;const name=baseName()+'.png';
     if(MOBILE){offerShare(name,blob);}else{download(name,blob);setMsg('Could not copy the image ('+err.message+'); saved '+name+' instead',true);}}}
 $('bCopy').onclick=()=>copySketch();$('bPaste').onclick=pasteFromButton;$('bCopyImg').onclick=()=>copyImage();
+$('nodeBar').addEventListener('pointerdown',e=>e.stopPropagation());
+$('nodeBar').addEventListener('click',e=>{const a=e.target.dataset&&e.target.dataset.nb;const sn=st.selNode,el=sn&&byId(sn.id);if(!a||!el)return;
+  if(a==='del')deleteNode();else if(a==='smooth')toggleSmooth(el,sn.i);});
 $('regionBar').addEventListener('click',e=>{const a=e.target.dataset&&e.target.dataset.rg;if(!a)return;const r=st.region;
   if(a==='x'||!r){st.region=null;renderOverlay();return;}
   if(a==='img')copyImage(r);
@@ -1832,15 +1889,16 @@ $('bUndo').onclick=undo;$('bRedo').onclick=redo;
 $('bZoomIn').onclick=()=>zoomCenter(1.25);$('bZoomOut').onclick=()=>zoomCenter(0.8);$('bFit').onclick=fit;
 $('cGrid').onchange=e=>{st.grid=e.target.checked;savePrefs();refresh();};
 $('cSnapGrid').onchange=e=>{st.snapGrid=e.target.checked;savePrefs();};
+$('cPenOnly').onchange=e=>{st.penOnly=e.target.checked;savePrefs();setMsg(st.penOnly?'Pen only: finger and palm touches no longer draw or edit; two fingers pan and zoom':'Touches draw and edit again');};
 $('cMagnet').onchange=e=>{st.magnet=e.target.checked;savePrefs();};
 $('cRefuse').onchange=e=>{st.refuse=e.target.checked;savePrefs();setMsg(st.refuse?'Edits that create inconsistencies will be refused':'Inconsistencies will only be flagged');};
 $('cSS').onchange=e=>{const before=snapshot();doc.structStable=e.target.checked;if(doc.structStable&&st.tool==='sn')st.tool='select';
   st.undo.push(before);st.redo=[];autosave();st.panelDirty=true;setMsg(doc.structStable?'Structural stability enforced':'Codimension-one elements enabled (saddle-node, semi-stable orbits, saddle connections)');refresh();};
 $('bHelp').onclick=()=>openModal('helpModal');
 $('bExample').onclick=()=>{closeModals();loadDoc(exampleDoc());setMsg('Example loaded');};
-function savePrefs(){try{localStorage.setItem('phaseplane-prefs2',JSON.stringify({grid:st.grid,snapGrid:st.snapGrid,magnet:st.magnet,refuse:st.refuse,smoothing:st.smoothing,fillColor:st.fillColor,snTrans:st.snTrans,annot:st.annot,annotStraight:st.annotStraight}));}catch(e){}}
+function savePrefs(){try{localStorage.setItem('phaseplane-prefs2',JSON.stringify({grid:st.grid,snapGrid:st.snapGrid,magnet:st.magnet,refuse:st.refuse,smoothing:st.smoothing,fillColor:st.fillColor,snTrans:st.snTrans,annot:st.annot,annotStraight:st.annotStraight,penOnly:st.penOnly}));}catch(e){}}
 function loadPrefs(){try{const p=JSON.parse(localStorage.getItem('phaseplane-prefs2')||'null');if(p){Object.assign(st,p);}}catch(e){}
-  $('cGrid').checked=st.grid;$('cSnapGrid').checked=st.snapGrid;$('cMagnet').checked=st.magnet;$('cRefuse').checked=st.refuse;}
+  $('cGrid').checked=st.grid;$('cSnapGrid').checked=st.snapGrid;$('cPenOnly').checked=!!st.penOnly;$('cMagnet').checked=st.magnet;$('cRefuse').checked=st.refuse;}
 function layoutTools(){const t=$('tools');t.classList.remove('two');if(t.scrollHeight>t.clientHeight+1)t.classList.add('two');}
 window.addEventListener('resize',()=>{layoutTools();schedule();});
 for(const c of document.querySelectorAll('#topbar input[type=checkbox]'))c.addEventListener('change',()=>c.blur());
