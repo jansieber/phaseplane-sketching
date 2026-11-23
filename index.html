@@ -796,8 +796,23 @@ function renderOverlay(){const k=st.view.k;let s='';
     const nb=$('nodeBar'),sn=st.selNode,el=sn&&els.length===1&&els[0].id===sn.id&&hasNodes(els[0])?els[0]:null;
     if(st.tool==='select'&&el&&el.nodes[sn.i]&&!dr){nb.hidden=false;const nd=el.nodes[sn.i],q=w2s(nd);
       nb.querySelector('[data-nb="smooth"]').textContent=nd.smooth?'Make corner':'Make smooth';
-      const W=svg.clientWidth,H=svg.clientHeight,bw=nb.offsetWidth,bh=nb.offsetHeight;let bx=q.x+16,by=q.y+18;if(by+bh>H-4)by=q.y-bh-18;if(bx+bw>W-4)bx=q.x-bw-16;
-      nb.style.left=clamp(bx,4,Math.max(4,W-bw-4))+'px';nb.style.top=clamp(by,4,Math.max(4,H-bh-4))+'px';}
+      const W=svg.clientWidth,H=svg.clientHeight,bw=nb.offsetWidth,bh=nb.offsetHeight;
+      /* obstacles: the selected node and its handles (heavy), the other nodes and handles of the curve (light) */
+      const obs=[],n=el.nodes.length;
+      el.nodes.forEach((m,j)=>{const own=j===sn.i;obs.push([w2s(m),own?30:1]);
+        if(el.closed||j>0)obs.push([w2s({x:m.x+m.ix,y:m.y+m.iy}),own?20:1]);if(el.closed||j<n-1)obs.push([w2s({x:m.x+m.ox,y:m.y+m.oy}),own?20:1]);});
+      /* the selection box handles (scale squares and rotate circle) */
+      {const b=unionBox(els);if(b&&showBox(els)){const A=w2s({x:b.x0,y:b.y0}),B=w2s({x:b.x1,y:b.y1});const x0=A.x-6,y0=A.y-6,x1=B.x+6,y1=B.y+6,xm=(x0+x1)/2,ym=(y0+y1)/2;
+        for(const [x,y] of [[x0,y0],[x1,y0],[x0,y1],[x1,y1],[xm,y0],[xm,y1],[x0,ym],[x1,ym],[xm,y0-26]])obs.push([{x,y},3]);}}
+      /* try eight positions around the node (below first) and take the one covering the least */
+      let best=null;
+      outer:for(const gap of [18,50,90,140])for(const deg of [90,45,135,0,180,315,225,270]){const a=deg*D2R,c=Math.cos(a),sn_=Math.sin(a);
+        const cx=q.x+c*(bw/2+gap),cy=q.y+sn_*(bh/2+gap);
+        const x0=clamp(cx-bw/2,4,Math.max(4,W-bw-4)),y0=clamp(cy-bh/2,4,Math.max(4,H-bh-4));
+        const m=10;let sc=Math.abs(x0-(cx-bw/2))+Math.abs(y0-(cy-bh/2))>2?5:0;
+        for(const [pt,w] of obs)if(pt.x>x0-m&&pt.x<x0+bw+m&&pt.y>y0-m&&pt.y<y0+bh+m)sc+=w;
+        if(!best||sc<best.sc)best={sc,x0,y0};if(sc===0)break outer;}
+      nb.style.left=best.x0+'px';nb.style.top=best.y0+'px';}
     else nb.hidden=true;}
   {const rg=dr&&dr.type==='region'?{x:Math.min(dr.p0.x,dr.p1.x),y:Math.min(dr.p0.y,dr.p1.y),w:Math.abs(dr.p1.x-dr.p0.x),h:Math.abs(dr.p1.y-dr.p0.y)}:st.region;
     const bar=$('regionBar');

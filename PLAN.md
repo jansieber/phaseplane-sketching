@@ -263,6 +263,13 @@ Implemented:
 * `#nodeBar`: a floating bar shown below the selected node (above it near the bottom edge) in the Select tool, with *Make smooth/corner* (`toggleSmooth`) and *✕ Delete node* (`deleteNode`). The element panel also gets *Delete node n* while a node is selected.
 * Compatibility: no file-format change; exports identical to Round 23.
 
+Follow-up:
+> One issue: the "Make corner|Delete node" has the tendency to obscure one of the handles.
+
+* The node bar's position is now chosen from 32 candidates: 8 directions around the node (below first) × 4 distances (gap 18/50/90/140 px), each clamped to the drawing area.
+* Each candidate is scored by the weight of obstacles inside its rectangle (+10 px margin): the selected node 30, its handles 20 each, the other nodes and handles of the curve 1, the selection-box handles and rotate handle 3, plus 5 if it had to be clamped. The first candidate with score 0 wins, otherwise the lowest score.
+* Test: 12 random curves × 6 nodes with handles in all directions, including corners; the bar never covered the selected node or its handles.
+
 ---
 
 ## 2. Feasibility assessment (agreed scope)

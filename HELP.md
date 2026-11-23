@@ -28,7 +28,7 @@ A browser tool for sketching qualitative phase portraits of planar flows, the ki
 ## Editing
 
 * **Nodes:** a single selected curve shows its Bézier nodes (squares) and handles (dots). Drag them; `Alt`-drag a handle to break smoothness.
-* **Adding and removing nodes:** double-click a curve to insert a node, double-click a node to toggle smooth/corner, or select a node and press `Del` to remove it. Tapping a node also shows a small bar next to it with **Make smooth / Make corner** and **✕ Delete node**, and the right panel has a *Delete node* button, so no keyboard is needed.
+* **Adding and removing nodes:** double-click a curve to insert a node, double-click a node to toggle smooth/corner, or select a node and press `Del` to remove it. Tapping a node also shows a small bar next to it with **Make smooth / Make corner** and **✕ Delete node** (placed where it covers none of the node's handles), and the right panel has a *Delete node* button, so no keyboard is needed.
 
 ## Using a tablet with a pen (iPad and Apple Pencil)
 
