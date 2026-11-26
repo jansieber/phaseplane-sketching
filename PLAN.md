@@ -278,6 +278,19 @@ Follow-up:
 * `#overlay *` has `pointer-events: none`, so `data-h` must sit on the hit shapes themselves, not on a wrapping group.
 * The node bar treats the grip as an obstacle (weight 6).
 
+### Round 25
+> When editing trajectories, it looks as if the initial approximation after "simplify" or smoothing of handdrawn lines are symmetric Bezier knots. However, the manual editing then makes them unsymmetric, which tends to create sharp corners. Is an option to keep the know symmetric when editing feasible without complicating the user interface too much?
+
+Analysis:
+* Fitted nodes (`crNodes`) are smooth, with collinear handles of length din/3 and dout/3 (nearly equal for evenly spaced nodes).
+* Dragging a handle of a smooth node kept the opposite handle collinear but at its old length. A long handle opposite a short one gives a jump in curvature, which reads as a corner (the curve is G¹ but not G²).
+
+Implemented:
+* Preference `st.symHandles` (default on, stored), with a checkbox *Handles: symmetric* in the panel of any selected element with nodes.
+* When on, dragging a handle of a smooth node sets the opposite handle to its mirror image (−v). When off, the old behaviour applies (collinear, own length). Corner nodes are never changed.
+* `toggleSmooth` (corner → smooth) uses the mean of the two handle lengths when the option is on.
+* No file-format change; exports identical to the previous commit.
+
 ---
 
 ## 2. Feasibility assessment (agreed scope)

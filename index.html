@@ -219,6 +219,7 @@ hr.sepl{border:0;border-top:1px solid var(--line);margin:10px -12px}
   <tr><td><b>Select</b> <kbd>V</kbd></td><td>Click or drag a rectangle to select; <kbd>Shift</kbd> adds. Drag to move. Corner handles scale uniformly (<kbd>Shift</kbd>: free, <kbd>Alt</kbd>: about the centre), edge handles stretch one direction, the round handle on top rotates (<kbd>Shift</kbd>: 15° steps).</td></tr>
   <tr><td>Nodes</td><td>A single selected curve shows its Bézier nodes (squares) and handles (dots). Drag them; <kbd>Alt</kbd>-drag a handle to break smoothness. Double-click a curve to insert a node, double-click a node to toggle smooth/corner, select a node and press <kbd>Del</kbd> (or use the <b>✕ Delete node</b> bar shown next to a selected node) to remove it, or <kbd>X</kbd> to <b>split</b> the trajectory there into two (e.g. to show separatrix splitting; drag the new ends apart – dropping a free end back on the other's free start joins them again). On a periodic orbit, <kbd>X</kbd> opens the orbit into a trajectory, and the panel button <b>Saddle-node here</b> also puts a saddle-node into the gap (saddle-node on an invariant circle). Dragging a bound end of a trajectory detaches it; drop it near a target to re-attach.</td></tr>
   <tr><td>Saddles</td><td>Select a saddle and drag the diamond handles to rotate it or change the angle between its eigendirections.</td></tr>
+  <tr><td>Handles</td><td>The two handles of a smooth node always point in opposite directions. With <b>Handles: symmetric</b> (panel of a selected curve; on by default) dragging one also gives the other the same length, which avoids abrupt bends at the node. Corner nodes are not affected.</td></tr>
   <tr><td>Tablet</td><td><b>Pen only</b> (toolbar; switched on automatically when a pen is first used): finger and palm touches are ignored, two fingers pan and zoom. A stroke always follows only the contact that started it. With pen or finger, nodes and handles have larger tap areas, and a double-tap next to a node selects it instead of inserting one. The round four-arrow grip below a selection box moves the selection (when nodes and handles cover the curve).</td></tr>
   <tr><td>Keys</td><td><kbd>Del</kbd> delete, <kbd>Ctrl+D</kbd> duplicate (never refused, so you can drag the copy into place), <kbd>S</kbd> simplify, <kbd>R</kbd> reverse trajectory/orbit, <kbd>Ctrl+A</kbd> select all, arrow keys nudge, <kbd>Ctrl+Z</kbd>/<kbd>Ctrl+Shift+Z</kbd> undo/redo, <kbd>Esc</kbd> back to Select.</td></tr>
   <tr><td>View</td><td>Mouse wheel zooms around the cursor; pan with <kbd>Space</kbd>+drag, the middle mouse button or the hand tool <kbd>H</kbd>; <kbd>0</kbd> fits the drawing.</td></tr>
@@ -386,7 +387,7 @@ const AS=()=>(doc&&doc.arrowScale)||1;
 let doc=newDoc();
 const st={tool:'select',sel:new Set(),selNode:null,drag:null,pen:null,view:{x:-500,y:-350,k:1},space:false,
   refuse:false,smoothing:'medium',grid:true,snapGrid:false,magnet:true,flash:null,valid:{hard:[],warn:[]},hardKeys:new Set(),
-  undo:[],redo:[],msg:'',msgBad:false,mouse:null,panelDirty:true,fillColor:'#dbe9ff',annot:{dash:'solid',heads:'end'},annotStraight:false};
+  undo:[],redo:[],msg:'',msgBad:false,mouse:null,panelDirty:true,fillColor:'#dbe9ff',annot:{dash:'solid',heads:'end'},annotStraight:false,symHandles:true};
 const byId=id=>doc.elements.find(e=>e.id===id);
 const fakeTraj=p=>({type:'traj',nodes:[{x:p.x,y:p.y,ix:0,iy:0,ox:0,oy:0},{x:p.x,y:p.y,ix:0,iy:0,ox:0,oy:0}],start:null,end:null});
 const isPath=el=>el&&(el.type==='traj'||el.type==='cycle'||el.type==='boundary');
@@ -1067,7 +1068,9 @@ svg.addEventListener('pointermove',e=>{
       else{nd.x=q.x;nd.y=q.y;}}
     else{const v=vsub(p,nd);const [kx,ky,ox,oy]=d.type==='hin'?['ix','iy','ox','oy']:['ox','oy','ix','iy'];
       nd[kx]=v.x;nd[ky]=v.y;if(e.altKey)nd.smooth=false;
-      if(nd.smooth){const L=Math.hypot(nd[ox],nd[oy]);const u=vnorm(v);if(L>1e-6){nd[ox]=-u.x*L;nd[oy]=-u.y*L;}}}
+      /* smooth node: the opposite handle stays collinear; with "symmetric handles" it also gets the same length (mirror image),
+         which avoids the abrupt change of curvature that looks like a corner */
+      if(nd.smooth){if(st.symHandles){nd[ox]=-v.x;nd[oy]=-v.y;}else{const L=Math.hypot(nd[ox],nd[oy]);const u=vnorm(v);if(L>1e-6){nd[ox]=-u.x*L;nd[oy]=-u.y*L;}}}}
     schedule();return;}
 });
 svg.addEventListener('pointercancel',e=>{if(st.penOnly&&e.pointerType==='touch'){touchGesture(e,'up');return;}
@@ -1093,8 +1096,8 @@ svg.addEventListener('pointerup',e=>{if(ignorePtr(e,'up'))return;st.ptr=null;con
 function nearNodeIdx(el,p,px){const r=px/st.view.k;let best=null,bd=r;
   el.nodes.forEach((nd,i)=>{for(const q of [nd,{x:nd.x+nd.ix,y:nd.y+nd.iy},{x:nd.x+nd.ox,y:nd.y+nd.oy}]){const d=vdist(q,p);if(d<bd){bd=d;best=i;}}});return best;}
 function toggleSmooth(el,i){const before=snapshot();const nd=el.nodes[i];nd.smooth=!nd.smooth;
-  if(nd.smooth){const a=vnorm({x:nd.ox-nd.ix,y:nd.oy-nd.iy});const li=Math.hypot(nd.ix,nd.iy)||20,lo=Math.hypot(nd.ox,nd.oy)||20;
-    nd.ix=-a.x*li;nd.iy=-a.y*li;nd.ox=a.x*lo;nd.oy=a.y*lo;}
+  if(nd.smooth){const a=vnorm({x:nd.ox-nd.ix,y:nd.oy-nd.iy});let li=Math.hypot(nd.ix,nd.iy)||20,lo=Math.hypot(nd.ox,nd.oy)||20;
+    if(st.symHandles)li=lo=(li+lo)/2;nd.ix=-a.x*li;nd.iy=-a.y*li;nd.ox=a.x*lo;nd.oy=a.y*lo;}
   commit(before,nd.smooth?'Node made smooth':'Node made a corner');}
 function onDouble(e){
   if(st.tool==='pen'||(st.tool==='annot'&&st.pen)){finishPen(true);return;}
@@ -1536,6 +1539,7 @@ function renderPanel(){const box=$('props');const els=selEls();let h='';
     else if(el.type==='fill'){h+=`<p class="hint">Decorative background region${(el.holes||[]).length?` with ${el.holes.length} hole${el.holes.length>1?'s':''}`:''}. It is ignored by the magnet and the consistency checks. Drag it to move it; its outline nodes can be edited like any curve.</p>`;}
     h+=styleRows([el]);
     if(el.type==='fill')h+=`<div class="btns"><button data-act="back">Send to back</button><button data-act="front">Bring to front</button></div>`;
+    if(hasNodes(el))h+=row('Handles',`<label class="chk" title="When a handle of a smooth node is dragged, the opposite handle mirrors it (same direction and length). Corner nodes are not affected."><input type="checkbox" data-symh${st.symHandles?' checked':''}> symmetric</label>`);
     if(hasNodes(el)&&st.selNode&&st.selNode.id===el.id&&el.nodes[st.selNode.i])h+=`<div class="btns"><button data-act="delnode">Delete node ${st.selNode.i+1}</button></div>`;
     h+=`<div class="btns">${hasNodes(el)?'<button data-act="simp">Simplify (S)</button>':''}<button data-act="dup">Duplicate</button><button data-act="del">Delete</button></div>`;}
   box.innerHTML=h;}
@@ -1544,6 +1548,7 @@ $('props').addEventListener('change',e=>{const t=e.target;
   if(t.hasAttribute('data-fcolor-pick')){applyStyle('fcolor',t.value);return;}
   if(t.hasAttribute('data-toolfcolor-pick')){st.fillColor=t.value;savePrefs();st.panelDirty=true;refresh();return;}
   if(t.hasAttribute('data-stylewidth')){applyStyle('width',t.value);return;}
+  if(t.hasAttribute('data-symh')){st.symHandles=t.checked;savePrefs();setMsg(t.checked?'Symmetric handles: dragging a handle of a smooth node mirrors it on the other side':'Handles of smooth nodes keep their own lengths');return;}
   if(t.dataset.annotpref){st.annot={...st.annot,[t.dataset.annotpref]:t.value};savePrefs();setMsg('Applies to the annotations drawn next');return;}
   if(t.hasAttribute('data-annotstraight')){st.annotStraight=t.checked;savePrefs();setMsg(t.checked?'Straight: segments snap to horizontal, vertical or 45°':'Straight off');return;}
   if(t.dataset.pref){st[t.dataset.pref]=t.value;savePrefs();setMsg('Freehand smoothing: '+t.value);return;}
@@ -1919,7 +1924,7 @@ $('cSS').onchange=e=>{const before=snapshot();doc.structStable=e.target.checked;
   st.undo.push(before);st.redo=[];autosave();st.panelDirty=true;setMsg(doc.structStable?'Structural stability enforced':'Codimension-one elements enabled (saddle-node, semi-stable orbits, saddle connections)');refresh();};
 $('bHelp').onclick=()=>openModal('helpModal');
 $('bExample').onclick=()=>{closeModals();loadDoc(exampleDoc());setMsg('Example loaded');};
-function savePrefs(){try{localStorage.setItem('phaseplane-prefs2',JSON.stringify({grid:st.grid,snapGrid:st.snapGrid,magnet:st.magnet,refuse:st.refuse,smoothing:st.smoothing,fillColor:st.fillColor,snTrans:st.snTrans,annot:st.annot,annotStraight:st.annotStraight,penOnly:st.penOnly}));}catch(e){}}
+function savePrefs(){try{localStorage.setItem('phaseplane-prefs2',JSON.stringify({grid:st.grid,snapGrid:st.snapGrid,magnet:st.magnet,refuse:st.refuse,smoothing:st.smoothing,fillColor:st.fillColor,snTrans:st.snTrans,annot:st.annot,annotStraight:st.annotStraight,penOnly:st.penOnly,symHandles:st.symHandles}));}catch(e){}}
 function loadPrefs(){try{const p=JSON.parse(localStorage.getItem('phaseplane-prefs2')||'null');if(p){Object.assign(st,p);}}catch(e){}
   $('cGrid').checked=st.grid;$('cSnapGrid').checked=st.snapGrid;$('cPenOnly').checked=!!st.penOnly;$('cMagnet').checked=st.magnet;$('cRefuse').checked=st.refuse;}
 function layoutTools(){const t=$('tools');t.classList.remove('two');if(t.scrollHeight>t.clientHeight+1)t.classList.add('two');}
