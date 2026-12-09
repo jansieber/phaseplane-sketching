@@ -22,7 +22,7 @@ A browser tool for sketching qualitative phase portraits of planar flows, the ki
 | Boundary | `B` | A transversal the flow crosses in one direction only, shown by small crossing arrows (dark orange by default). A closed loop is created as an *inflow* boundary (trapping region); flip it in the panel. |
 | Background fill | `F` | Colours a region, e.g. a basin of attraction (see *Background fills* below). |
 | Annotation | `A` | Plain lines and arrows: axes, bifurcation branches, pointers. Never snapped or checked (see *Annotations* below). |
-| Region | `G` | Drag a rectangle. A small bar offers **Copy image** (exactly that rectangle, as a PNG for other apps; curves are clipped at its edge) and **Copy sketch** (the elements lying completely inside, for pasting into this tool). `Esc` or ✕ cancels. |
+| Region | `G` | Drag a rectangle. A small bar offers **Copy image** (exactly that rectangle, as a PNG for other apps; curves are clipped at its edge) and **Copy sketch** (the elements lying completely inside, for pasting into this tool). `Esc` or ✕ cancels. **Export ▾** in the same bar (or the Export menu while the rectangle is marked) exports exactly that rectangle in any export format (SVG, PNG, PDF, print, TikZ via `\clip`); file names get `-region`. Press ✕ or switch tool to export the whole drawing again. |
 | Label | `L` | Click to place text. Inside `$…$`: `_` gives a subscript, `^` a superscript, and `\alpha`, `\Gamma`, … give Greek letters. TikZ receives the text verbatim. |
 
 ## Editing

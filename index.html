@@ -31,6 +31,7 @@ label.chk{display:inline-flex;align-items:center;gap:4px;cursor:pointer;user-sel
 .menu.open > .items{display:block}
 .menu .items button{display:block;width:100%;text-align:left;border:none;padding:6px 10px}
 .menu .items button:hover{background:var(--accent-weak)}
+.menuNote{padding:6px 10px;font-size:12px;color:#8a4b00;background:#fff4e0;border-bottom:1px solid var(--line);white-space:normal;width:0;min-width:100%;box-sizing:border-box}
 #tools{grid-area:tools;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;
   align-items:center;padding:6px 6px;gap:3px;overflow-y:auto;min-height:0}
 #tools.two{display:grid;grid-template-columns:44px 44px;align-content:start;justify-items:center}
@@ -140,6 +141,7 @@ hr.sepl{border:0;border-top:1px solid var(--line);margin:10px -12px}
     <div class="menu" id="exportMenu">
       <button id="bExport">Export ▾</button>
       <div class="items">
+        <div id="expNote" class="menuNote" hidden>Only the marked region is exported (cropped). ✕ in the region bar returns to the whole drawing.</div>
         <button data-exp="svg">SVG image</button>
         <button data-exp="png">PNG image (3×)</button>
         <button data-exp="tikz">TikZ code…</button>
@@ -162,7 +164,7 @@ hr.sepl{border:0;border-top:1px solid var(--line);margin:10px -12px}
     </svg>
     <div id="penBar" hidden><button class="go" data-pen="ok" title="Finish the curve (Enter)">✓ Finish</button><button data-pen="back" title="Remove the last node (Backspace)">↶ Node</button><button data-pen="x" title="Discard the curve (Esc)">✕</button></div>
     <div id="nodeBar" hidden><button data-nb="smooth">Smooth</button><button data-nb="del" title="Delete this node (Del)">✕ Delete node</button></div>
-    <div id="regionBar" hidden><button data-rg="img">Copy image</button><button data-rg="sk">Copy sketch</button><button data-rg="x" title="Cancel (Esc)">✕</button></div>
+    <div id="regionBar" hidden><button data-rg="img">Copy image</button><button data-rg="exp" title="Export the region (cropped) as SVG, PNG, PDF or TikZ">Export ▾</button><button data-rg="sk">Copy sketch</button><button data-rg="x" title="Cancel (Esc)">✕</button></div>
   </main>
 
   <aside id="side">
@@ -211,7 +213,7 @@ hr.sepl{border:0;border-top:1px solid var(--line);margin:10px -12px}
   <tr><td><b>Boundary</b> <kbd>B</kbd></td><td>Draw a curve the flow crosses in one direction (shown by small arrows). A closed curve is created as inflowing (trapping region); flip it in the properties panel.</td></tr>
   <tr><td><b>Annotation</b> <kbd>A</kbd></td><td>Plain lines and arrows (axes, bifurcation branches): never snapped to the phase portrait and never checked. Drag to draw; with <b>Straight</b> on (panel; or Shift) a drag gives a horizontal, vertical or 45° segment. Tap to place corners of a polyline and finish with ✓, a tap on the last node, a double-tap or <kbd>Enter</kbd> (tap the first node to close). Style (solid/dashed/dotted) and arrowheads are chosen in the panel. Trajectories and orbits can be converted to annotations and back.</td></tr>
   <tr><td><b>Background fill</b> <kbd>F</kbd></td><td>Choose the <b>active colour</b> in the right panel, then tap inside regions to fill them, e.g. the parts of a basin of attraction. The active colour applies to the taps that follow; tapping an existing fill recolours it, and with <b>no colour</b> (the crossed-out swatch) a tap removes a fill. A region is bounded by all curves, so a basin may need several taps; unclosed regions are cut at the edge of the view/drawing. Drag instead of tapping to draw a shape by hand. Fills are pure decoration: they lie under everything and are never checked. In Select mode, click inside a fill to select it.</td></tr>
-  <tr><td><b>Region</b> <kbd>G</kbd></td><td>Drag a rectangle; a small bar offers <b>Copy image</b> (exactly that rectangle, as a picture for other apps) and <b>Copy sketch</b> (the elements lying completely inside, for pasting into this tool).</td></tr>
+  <tr><td><b>Region</b> <kbd>G</kbd></td><td>Drag a rectangle; a small bar offers <b>Copy image</b> (exactly that rectangle, as a picture for other apps), <b>Export ▾</b> and <b>Copy sketch</b> (the elements lying completely inside, for pasting into this tool). While the rectangle is marked, every export (SVG, PNG, PDF, print, TikZ) is cropped to it, like Copy image; the Export menu says so. ✕ or another tool returns to exporting the whole drawing.</td></tr>
   <tr><td><b>Label</b> <kbd>L</kbd></td><td>Click to place text. Inside <code>$…$</code>: <code>_</code> subscript, <code>^</code> superscript, <code>\alpha</code> etc.</td></tr>
   </table>
   <h4>Editing</h4>
@@ -1739,6 +1741,7 @@ $('nodeBar').addEventListener('click',e=>{const a=e.target.dataset&&e.target.dat
 $('regionBar').addEventListener('click',e=>{const a=e.target.dataset&&e.target.dataset.rg;if(!a)return;const r=st.region;
   if(a==='x'||!r){st.region=null;renderOverlay();return;}
   if(a==='img')copyImage(r);
+  else if(a==='exp'){e.stopPropagation();openExportMenu();}
   else{const els=doc.elements.filter(el=>{const b=elBBox(el);return b.x0>=r.x&&b.x1<=r.x+r.w&&b.y0>=r.y&&b.y1<=r.y+r.h;});
     if(!els.length){setMsg('No element lies completely inside the rectangle',true);return;}copySketch(els);}});
 /* drag a .phase.json file onto the drawing to open it */
@@ -1751,17 +1754,20 @@ function pngBlob(scale,src){return new Promise(res=>{const {w,h,svg:sv}=src||exp
   img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(sv);});}
 async function exportTo(kind){
   const T={pdf:['.pdf','application/pdf','PDF (cropped)'],svg:['.svg','image/svg+xml','SVG image'],png:['.png','image/png','PNG image'],tex:['.tex','text/plain','LaTeX / TikZ']}[kind];
-  const name=baseName()+T[0];
+  const name=baseName()+(exportRegion()?'-region':'')+T[0];
   try{const tg=await pickTarget(name,T[2],T[1],T[0]);if(!tg)return;
     const blob=kind==='pdf'?makePDF():kind==='svg'?new Blob([exportSVG().svg],{type:T[1]}):kind==='tex'?new Blob([tikz()],{type:T[1]}):await pngBlob(3);
-    const where=await writeTarget(tg,name,blob);if(where!=='the share sheet')setMsg('Exported to '+where);}
+    const where=await writeTarget(tg,name,blob);if(where!=='the share sheet')setMsg((exportRegion()?'Region exported':'Exported')+' to '+where);}
   catch(e){setMsg('Export failed: '+e.message,true);}}
 function loadDoc(obj){if(!obj||!Array.isArray(obj.elements))throw new Error('not a phase-portrait file');
   const before=snapshot();doc=Object.assign(newDoc(),obj);doc.nextId=Math.max(doc.nextId||1,...doc.elements.map(e=>e.id+1),1);
   st.undo.push(before);st.redo=[];st.sel.clear();st.selNode=null;resetKeys();autosave();st.panelDirty=true;fit();refresh();}
 $('fileInput').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;
   try{loadDoc(JSON.parse(await f.text()));fileHandle=null;fileName=f.name;updateTitle();setMsg('Opened '+f.name);}catch(err){setMsg('Could not open file: '+err.message,true);}e.target.value='';});
-function exportSVG(opt={}){const inner=renderScene(true,opt.only);
+/* while the region tool has a rectangle marked, all exports are cropped to it (like "Copy image" in the region bar) */
+const exportRegion=()=>st.tool==='region'&&st.region?st.region:null;
+function exportSVG(opt={}){if(!opt.rect&&!opt.only){const r=exportRegion();if(r)opt={...opt,rect:r};}
+  const inner=renderScene(true,opt.only);
   if(opt.rect){const x=Math.floor(opt.rect.x),y=Math.floor(opt.rect.y),w=Math.ceil(opt.rect.w),h=Math.ceil(opt.rect.h);
     return {x,y,w,h,svg:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" width="${w}" height="${h}">\n<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff"/>\n${inner}\n</svg>\n`};}
   const tmp=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -1883,6 +1889,8 @@ function tikz(){const S=50,X=p=>`(${(p.x/S).toFixed(3)},${(-p.y/S).toFixed(3)})`
   const defs=[...cols].map(([h,n])=>`\\definecolor{${n}}{HTML}{${h}}`);
   if(els.some(e=>e.type==='fill'&&!colOf(e,null)))defs.push(`\\definecolor{ppc0}{HTML}{DBE9FF}`);
   L.splice(colAt,0,...defs);
+  {const r=exportRegion();if(r){/* crop to the marked region; \clip also sets the bounding box */
+    const at=L.findIndex(l=>l.startsWith('  traj/.style='))+1;L.splice(at,0,`\\clip ${X({x:r.x,y:r.y+r.h})} rectangle ${X({x:r.x+r.w,y:r.y})};`);}}
   L.push('\\end{tikzpicture}');return L.join('\n');}
 
 /* =====================================================================
@@ -1893,7 +1901,10 @@ function closeModals(){for(const m of document.querySelectorAll('.modal'))m.hidd
 for(const b of document.querySelectorAll('[data-close]'))b.onclick=closeModals;
 for(const m of document.querySelectorAll('.modal'))m.addEventListener('pointerdown',e=>{if(e.target===m)closeModals();});
 function closeMenus(){for(const m of document.querySelectorAll('.menu'))m.classList.remove('open');}
-$('bExport').onclick=e=>{e.stopPropagation();const m=$('exportMenu');m.classList.toggle('open');if(m.classList.contains('open'))placeMenu(m);};
+function openExportMenu(){const m=$('exportMenu'),rg=!!exportRegion();$('expNote').hidden=!rg;
+  for(const b of m.querySelectorAll('[data-exp]')){if(!b.dataset.lbl)b.dataset.lbl=b.textContent;b.textContent=rg?b.dataset.lbl.replace('drawing','region'):b.dataset.lbl;}
+  m.classList.add('open');placeMenu(m);}
+$('bExport').onclick=e=>{e.stopPropagation();const m=$('exportMenu');if(m.classList.contains('open'))m.classList.remove('open');else openExportMenu();};
 function placeMenu(m){/* keep the dropdown inside the window wherever the (possibly wrapped) button sits */
   const r=m.querySelector('button').getBoundingClientRect(),it=m.querySelector('.items');
   it.style.right='auto';it.style.maxWidth=(innerWidth-8)+'px';it.style.maxHeight=Math.max(120,innerHeight-r.bottom-12)+'px';it.style.overflowY='auto';

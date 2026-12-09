@@ -291,6 +291,18 @@ Implemented:
 * `toggleSmooth` (corner → smooth) uses the mean of the two handle lengths when the option is on.
 * No file-format change; exports identical to the previous commit.
 
+### Round 26
+> The region tool (bottom button, key G) selects only for copy&paste. It is useful to also apply it to export (as export has other formats). Is this consistent user interface wise? If yes, implement change.
+
+Answer: yes, if the region acts as a **crop window**, as *Copy image* already treats it (clipped at the rectangle). Exports are pictures in other formats, so they follow Copy image. *Copy sketch* stays element-based (whole elements inside the rectangle), because it produces editable data.
+
+Implemented:
+* `exportRegion()` returns `st.region` while the region tool is active and a rectangle is marked.
+* `exportSVG()` without `rect`/`only` uses it as `rect`. So SVG, PNG, the direct PDF (whose page is the region, which clips the rest) and print are all cropped.
+* `tikz()` inserts `\clip (x0,y0) rectangle (x1,y1);` after the style line; the clip also fixes the bounding box.
+* The region bar has **Export ▾**, which opens the export menu (`openExportMenu`). While a region is marked, the menu shows a note at the top, and its labels say "region" instead of "drawing". File names get `-region`, and the status message says "Region exported".
+* Clearing the region (✕) or switching tool restores whole-drawing export. Exports without a region are byte-identical to Round 25.
+
 ---
 
 ## 2. Feasibility assessment (agreed scope)
