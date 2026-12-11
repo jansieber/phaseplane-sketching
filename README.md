@@ -6,7 +6,7 @@ A browser tool for sketching qualitative phase portraits of planar flows, as use
 
 **▶ [Open the Filippov variant](https://jansieber.github.io/phaseplane-sketching/filippov.html)** – for piecewise-smooth systems (Filippov convention): a discontinuity line Σ with crossing, attracting-sliding and repelling-sliding segments, with its own checks. Work in progress; see [HELP-filippov.md](HELP-filippov.md).
 
-<img src="fish_phase.png" alt="Example phase portrait" width="50%"/>
+<img src="examples/fish_phase.png" alt="Example phase portrait" width="50%"/>
 
 ## Features
 
@@ -24,6 +24,6 @@ A browser tool for sketching qualitative phase portraits of planar flows, as use
 * [HELP.md](HELP.md) – user guide: tools, keyboard shortcuts, consistency checks, files and export.
 * [PLAN.md](PLAN.md) – requirements, design decisions and implementation notes.
 * [HELP-filippov.md](HELP-filippov.md), [PLAN-filippov.md](PLAN-filippov.md) – the same for the Filippov variant (`filippov.html`, which opens `index.html?filippov`).
-* [phaseplane-examples.json](phaseplane-examples.json) – example drawings; load them via *Library… → Import…*.
-* [example-bogdanov-takens.phase.json](example-bogdanov-takens.phase.json) – the unfolding of a Bogdanov–Takens point: qualitative bifurcation diagram with the eight phase portraits of its regions and curves ([preview](example-bogdanov-takens.png)). Open it with *Open…*.
-* [example-filippov-sliding-disconnection.phase.json](example-filippov-sliding-disconnection.phase.json) – Filippov example: sliding disconnection of a sliding cycle, before / at / after ([preview](example-filippov-sliding-disconnection.png)). Opens in the Filippov tool.
+* [examples/phaseplane-examples.json](examples/phaseplane-examples.json) – example drawings; load them via *Library… → Import…*.
+* [examples/example-bogdanov-takens.phase.json](examples/example-bogdanov-takens.phase.json) – the unfolding of a Bogdanov–Takens point: qualitative bifurcation diagram with the eight phase portraits of its regions and curves ([PNG preview](examples/example-bogdanov-takens.png), [PDF](examples/example-bogdanov-takens.pdf)). Open it with *Open…*.
+* [examples/example-filippov-sliding-disconnection.phase.json](examples/example-filippov-sliding-disconnection.phase.json) – Filippov example: sliding disconnection of a sliding cycle, before / at / after ([PNG preview](examples/example-filippov-sliding-disconnection.png)). Opens in the Filippov tool.

@@ -6,7 +6,7 @@ A browser tool for sketching qualitative phase portraits of planar flows, the ki
 * **Native format:** `*.phase.json`, a plain JSON description of the drawing.
 * **Export:** SVG, PNG (3×), TikZ (`.tex`), and PDF via the browser's print dialog.
 * **Piecewise-smooth (Filippov) systems:** use the Filippov variant, `filippov.html`; see [HELP-filippov.md](HELP-filippov.md).
-* **Examples:** `example-bogdanov-takens.phase.json` (Bogdanov–Takens unfolding: bifurcation diagram drawn with annotations, surrounded by the eight checked phase portraits) – open it with *Open…* or drop it onto the window; also the drawings in `phaseplane-examples.json` (*Library… → Import…*).
+* **Examples** (folder [`examples/`](examples/)): [`example-bogdanov-takens.phase.json`](examples/example-bogdanov-takens.phase.json) (Bogdanov–Takens unfolding: bifurcation diagram drawn with annotations, surrounded by the eight checked phase portraits) – open it with *Open…* or drop it onto the window; also the drawings in [`phaseplane-examples.json`](examples/phaseplane-examples.json) (*Library… → Import…*).
 
 ## Drawing tools
 
@@ -197,4 +197,8 @@ Background fills are never checked.
 * `README.md` – short overview (GitHub landing page).
 * `HELP.md` – this help.
 * `PLAN.md` – specification, design decisions and implementation notes, sufficient to regenerate or extend the tool.
-* `phaseplane-examples.json` – example drawings; load them with *Library… → Import…*.
+* `filippov.html`, `HELP-filippov.md`, `PLAN-filippov.md` – entry page, help and notes of the Filippov variant.
+* `examples/` – example drawings with previews:
+  * `phaseplane-examples.json` – a collection; load it with *Library… → Import…*;
+  * `example-bogdanov-takens.phase.json` (+ `.png`, `.pdf`), `fish.phase.json` (+ `fish_phase.png`) – open with *Open…*;
+  * `example-filippov-sliding-disconnection.phase.json` (+ `.png`), `filippov-demo.phase.json` – Filippov drawings (they open in the Filippov tool).
