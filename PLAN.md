@@ -319,6 +319,20 @@ Guards added:
 * A capturing `pointerdown` on the canvas clears any non-empty text selection.
 * `lostpointercapture` for `st.ptr`, or `window` `blur`, during a drag synthesizes a `pointerup` at the last pointer position (`endStuckDrag`), so a drag can no longer stay attached to the mouse.
 
+### Round 29
+> Please push. I will continue to observe.
+> Create two non-trivial demo examples:
+> * one for Filippov, e,g, a sequence that is qualitatively like the sliding disconnection (fig15 from the preprint)
+> * one for standard phase portraits, eg, the unfolding of one of the Bogdanov-Takens cases, with the qualitative bifurcation diagram in the middle and phase portraits for each region and each bifurcation surrounding it.
+
+* Push: not possible from the session. The linked computer's network allowlist blocks GitHub (HTTP 403 from the proxy), and no GitHub account is linked for a cloud push. The user pushes with `git push`.
+* `example-bogdanov-takens.phase.json` (+ PNG preview):
+  * normal form ẋ = y, ẏ = β₁ + β₂x + x² − xy;
+  * a qualitative diagram drawn with annotations: axes, T± (β₁ = β₂²/4), H (β₁ = 0, β₂ < 0), P (β₁ ≈ −(6/25)β₂², dashed);
+  * eight checked portraits placed clockwise in the order around the origin: 1 (no equilibria), T₋ (transversally stable saddle-node, centre flow to the right), 2 (saddle + stable node), H (weak focus), 3 (unstable focus inside a stable cycle), P (homoclinic loop), 4 (stable separatrix from the focus, unstable one around it), T₊ (transversally unstable saddle-node, centre flow to the left);
+  * built with structural stability off; no consistency problems or warnings.
+* `example-filippov-sliding-disconnection.phase.json` (+ PNG preview): see PLAN-filippov.md, F4.
+
 ---
 
 ## 2. Feasibility assessment (agreed scope)

@@ -35,6 +35,21 @@ Convention: crossing = thin line (optional crossing arrows); attracting sliding 
   * the panel names the segment type;
   * `settleSigma()` (start of `resolveAll`) attaches free ends lying within 0.5 units of a Σ, which also upgrades older drawings such as the demo file.
 
+### F4 – demo example (Round 29 of PLAN.md)
+> Create two non-trivial demo examples: one for Filippov, e,g, a sequence that is qualitatively like the sliding disconnection (fig15 from the preprint) …
+
+The paper's description of Fig. 15: before the bifurcation a sliding cycle L has one sliding segment. At α = 0 a double tangency T₀ appears inside it, and afterwards two tangent points T₁, T₂ interrupt the sliding, so L has two sliding segments. The local model is f⁽¹⁾ = (1, ±(α + x₁²)), f⁽²⁾ = (0, −1), H = x₂. Only the figure's labels could be extracted, not the drawing.
+
+`example-filippov-sliding-disconnection.phase.json`, three panels:
+* Σ horizontal, S₁ above with f⁽²⁾-like flow onto Σ, S₂ below with f⁽¹⁾ = (1, x₁² − α) (the sign chosen so that α < 0 gives one sliding segment).
+* L slides to the right and leaves Σ at a visible fold F, returning from above. An unstable focus inside spirals out onto the sliding segment.
+* α < 0: attracting sliding segment up to F.
+* α = 0: double tangency T₀ (a division point) with the tangent f⁽¹⁾ orbit arriving from below.
+* α > 0: visible fold T₁ (from below), a crossing segment S₁ → S₂, an invisible fold T₂.
+  * L leaves Σ at T₁, dips below Σ and lands on the second sliding segment at 2|x_T|, as from the cubic x₂ = (x₁³ − x_T³)/3 − α(x₁ − x_T).
+  * The local model makes T₂ invisible; the tool's text extraction called both points visible, which could not be checked against the drawing.
+* No consistency problems or warnings.
+
 ## Stage 1 implementation
 
 **Mode.**

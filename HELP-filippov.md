@@ -11,6 +11,7 @@ Everything in [HELP.md](HELP.md) applies unchanged: trajectories, equilibria, or
 * Open **`filippov.html`** (online: `https://jansieber.github.io/phaseplane-sketching/filippov.html`, or the file from the repository; offline from disk works too). It opens `index.html?filippov`; the title bar reads *Filippov Phase Portrait Sketcher*.
 * Every drawing made or opened there is marked as a Filippov drawing (`"mode": "filippov"` in the `.phase.json` file). The standard tool, opened on such a file, switches to the Filippov tools by itself; *New* in the standard tool returns to a standard drawing.
 * The two tools keep separate automatic backups in the browser, so they do not overwrite each other's last drawing.
+* Example: [`example-filippov-sliding-disconnection.phase.json`](example-filippov-sliding-disconnection.phase.json) – the sliding disconnection of a sliding cycle L (before, at and after a double tangency T₀ appears inside its sliding segment; afterwards L dips below Σ between a visible fold T₁ and an invisible fold T₂). The folds are marked by division points and labels until fold symbols exist (stage 2).
 * Example: [`filippov-demo.phase.json`](filippov-demo.phase.json) – crossing segment, fold point T, attracting sliding towards a pseudo-node P; open it in the Filippov tool.
 
 ## The discontinuity line Σ (tool `D`)
