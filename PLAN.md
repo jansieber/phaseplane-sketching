@@ -308,6 +308,17 @@ Implemented:
 
 Implemented as a **Filippov mode** of the same `index.html` (entry `filippov.html` → `index.html?filippov`, drawings carry `doc.mode = 'filippov'`). Request, design, data model (element `sigma`, optional `doc.mode`) and stages are documented separately in [PLAN-filippov.md](PLAN-filippov.md); user guide [HELP-filippov.md](HELP-filippov.md). Standard drawings and exports are unchanged.
 
+### Round 28
+> Early experiments work. I have occasional mouse freezing events (using the mouse). The mouse suddenly freezes and then after some waving and clicking gets released elsewhere. This happens quite often inside the browser window (chrome) for the phase plane sketching. I have not noticed it that much elsewhere. (Apple MacOS with USB mouse).
+
+Diagnosis (most likely): a native drag-and-drop session. Only `#svg` had `user-select: none`. A text selection elsewhere (panel, status line; e.g. after a double-click) that includes the canvas lets Chrome start dragging the selection when the canvas is pressed. During that session the page gets no pointer events, and the stage's `dragover` handler (for dropping files) keeps the session alive until the button is released or clicked elsewhere, where the element is then "dropped".
+
+Guards added:
+* `body { user-select: none }`, except inputs, selects, text areas, modal boxes and contenteditable; `-webkit-user-drag: none` on the SVG.
+* A capturing `dragstart` listener cancels native drags started inside the app (except in inputs and text areas). Dropping files from outside still works.
+* A capturing `pointerdown` on the canvas clears any non-empty text selection.
+* `lostpointercapture` for `st.ptr`, or `window` `blur`, during a drag synthesizes a `pointerup` at the last pointer position (`endStuckDrag`), so a drag can no longer stay attached to the mouse.
+
 ---
 
 ## 2. Feasibility assessment (agreed scope)

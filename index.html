@@ -10,6 +10,11 @@
   --accent:#2f81f7; --accent-weak:#e6f0ff; --bad:#d4351c; --warn:#b26a00; --ok:#1a7f5a;
 }
 *{box-sizing:border-box}
+/* no text selection in the app chrome: a stray selection that includes the canvas lets the browser start a native
+   drag-and-drop, during which the page receives no mouse events ("frozen" mouse) */
+body{-webkit-user-select:none;user-select:none}
+input,textarea,select,.modal .box,[contenteditable]{-webkit-user-select:text;user-select:text}
+svg,svg *{-webkit-user-drag:none}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
   font:13px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #app{display:grid;height:100vh;grid-template-columns:auto 1fr 290px;grid-template-rows:auto minmax(0,1fr) 26px;
@@ -1177,6 +1182,17 @@ svg.addEventListener('pointermove',e=>{
       if(nd.smooth){if(st.symHandles){nd[ox]=-v.x;nd[oy]=-v.y;}else{const L=Math.hypot(nd[ox],nd[oy]);const u=vnorm(v);if(L>1e-6){nd[ox]=-u.x*L;nd[oy]=-u.y*L;}}}}
     schedule();return;}
 });
+/* guards against a drag that never ends:
+   • native drag-and-drop is never started from inside the app (dropping files onto it still works);
+   • a press on the canvas clears any leftover text selection;
+   • if the browser takes the pointer away (lost capture) or the window loses focus during a drag, the drag is ended there */
+document.addEventListener('dragstart',e=>{const t=e.target;if(t&&t.closest&&t.closest('input,textarea'))return;e.preventDefault();},true);
+svg.addEventListener('pointerdown',()=>{const sl=window.getSelection&&window.getSelection();if(sl&&sl.rangeCount&&!sl.isCollapsed)sl.removeAllRanges();},true);
+function endStuckDrag(e){if(st.ptr==null)return;const lp=st.lastPtr||{x:0,y:0};
+  svg.dispatchEvent(new PointerEvent('pointerup',{pointerId:st.ptr,pointerType:(e&&e.pointerType)||'mouse',clientX:(e&&e.clientX)||lp.x,clientY:(e&&e.clientY)||lp.y,bubbles:true}));}
+svg.addEventListener('lostpointercapture',e=>{if(e.pointerId===st.ptr)endStuckDrag(e);});
+window.addEventListener('blur',()=>{if(st.ptr!=null)endStuckDrag(null);});
+svg.addEventListener('pointermove',e=>{if(e.pointerId===st.ptr)st.lastPtr={x:e.clientX,y:e.clientY};},true);
 svg.addEventListener('pointercancel',e=>{if(st.penOnly&&e.pointerType==='touch'){touchGesture(e,'up');return;}
   if(e.pointerId===st.ptr)svg.dispatchEvent(new PointerEvent('pointerup',{pointerId:e.pointerId,pointerType:e.pointerType,clientX:e.clientX,clientY:e.clientY,bubbles:true}));});
 svg.addEventListener('pointerup',e=>{if(ignorePtr(e,'up'))return;st.ptr=null;const d=st.drag;st.drag=null;

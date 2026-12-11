@@ -32,6 +32,8 @@ A browser tool for sketching qualitative phase portraits of planar flows, the ki
 * **Symmetric handles** (checkbox *Handles: symmetric* in the panel of a selected curve; on by default, remembered): dragging one handle of a smooth node mirrors it on the other side, with the same direction *and length*. Unequal handle lengths make the curvature jump at the node, which looks like a corner. Switch it off to give the two handles different lengths, e.g. where nodes are unevenly spaced. Corner nodes are not affected.
 * **Adding and removing nodes:** double-click a curve to insert a node, double-click a node to toggle smooth/corner, or select a node and press `Del` to remove it. Tapping a node also shows a small bar next to it with **Make smooth / Make corner** and **✕ Delete node** (placed where it covers none of the node's handles), and the right panel has a *Delete node* button, so no keyboard is needed.
 
+* **If the mouse ever seems stuck** (an element keeps following the pointer, or nothing reacts until you click elsewhere): this was a browser drag-and-drop of selected text, which the app now prevents. A drag also ends by itself if the window loses focus. Should it still happen, press `Esc`, click once on the canvas, and report it.
+
 ## Using a tablet with a pen (iPad and Apple Pencil)
 
 * **Pen only** (toolbar checkbox): only the pen draws and edits. Finger and palm touches are ignored, so a resting wrist cannot add points or nodes. Two fingers pan and zoom the view (pinch to zoom). It switches on automatically the first time the pen is used; untick it to draw with a finger again. The setting is remembered.
