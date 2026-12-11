@@ -94,6 +94,11 @@ label.chk{display:inline-flex;align-items:center;gap:4px;cursor:pointer;user-sel
 .sw.pick{background:conic-gradient(#d4351c,#c26b00,#e8d200,#1a7f5a,#1f6feb,#8250df,#d4351c)}
 .sw.pick.on{background:var(--c)}
 .sw.pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:0;padding:0}
+.sgrow select{min-width:0;flex:1}
+.sgrow > span:first-child{flex:0 0 18px;text-align:center}
+.sghead{font-size:11px;color:#6a717c;margin-bottom:-4px}.sghead span{flex:1}
+.sgrow.on{background:var(--accent-weak);border-radius:6px}
+body:not(.fmode) .fonly{display:none}
 hr.sepl{border:0;border-top:1px solid var(--line);margin:10px -12px}
 #penBar{position:absolute;top:8px;left:50%;transform:translateX(-50%);display:flex;gap:6px;padding:5px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.15);z-index:5}
 #penBar[hidden]{display:none}
@@ -211,6 +216,7 @@ hr.sepl{border:0;border-top:1px solid var(--line);margin:10px -12px}
   <tr><td><b>Equilibria</b> <kbd>1</kbd>–<kbd>4</kbd></td><td>Sink, source, saddle (4 terminals: unstable separatrices point out, stable ones point in), saddle-node (only when structural stability is off).</td></tr>
   <tr><td><b>Periodic orbit</b> <kbd>C</kbd></td><td>Click for a default ellipse, or draw a closed loop. Stable = solid, unstable = dashed, semi-stable = solid with a dashed shadow on the repelling side.</td></tr>
   <tr><td><b>Boundary</b> <kbd>B</kbd></td><td>Draw a curve the flow crosses in one direction (shown by small arrows). A closed curve is created as inflowing (trapping region); flip it in the properties panel.</td></tr>
+  <tr class="fonly"><td><b>Discontinuity line Σ</b> <kbd>D</kbd></td><td>Filippov mode only. Drag a straight line (snaps to horizontal, vertical and 45°). S₁, S₂ and Σ labels are placed with it. Double-tap Σ to divide it into segments; for each segment choose <i>crossing</i> (thin, optional crossing arrows S₁→S₂ or S₂→S₁), <i>attracting sliding</i> (thick solid) or <i>repelling sliding</i> (thick dashed), with optional arrows for the sliding flow. Checked: trajectories and orbits may cross only crossing segments, in their direction; trajectories may end on attracting and start on repelling sliding segments only. Trajectory ends snap onto Σ.</td></tr>
   <tr><td><b>Annotation</b> <kbd>A</kbd></td><td>Plain lines and arrows (axes, bifurcation branches): never snapped to the phase portrait and never checked. Drag to draw; with <b>Straight</b> on (panel; or Shift) a drag gives a horizontal, vertical or 45° segment. Tap to place corners of a polyline and finish with ✓, a tap on the last node, a double-tap or <kbd>Enter</kbd> (tap the first node to close). Style (solid/dashed/dotted) and arrowheads are chosen in the panel. Trajectories and orbits can be converted to annotations and back.</td></tr>
   <tr><td><b>Background fill</b> <kbd>F</kbd></td><td>Choose the <b>active colour</b> in the right panel, then tap inside regions to fill them, e.g. the parts of a basin of attraction. The active colour applies to the taps that follow; tapping an existing fill recolours it, and with <b>no colour</b> (the crossed-out swatch) a tap removes a fill. A region is bounded by all curves, so a basin may need several taps; unclosed regions are cut at the edge of the view/drawing. Drag instead of tapping to draw a shape by hand. Fills are pure decoration: they lie under everything and are never checked. In Select mode, click inside a fill to select it.</td></tr>
   <tr><td><b>Region</b> <kbd>G</kbd></td><td>Drag a rectangle; a small bar offers <b>Copy image</b> (exactly that rectangle, as a picture for other apps), <b>Export ▾</b> and <b>Copy sketch</b> (the elements lying completely inside, for pasting into this tool). While the rectangle is marked, every export (SVG, PNG, PDF, print, TikZ) is cropped to it, like Copy image; the Export menu says so. ✕ or another tool returns to exporting the whole drawing.</td></tr>
@@ -384,7 +390,11 @@ const widthOf=(el,def)=>el&&okNum(el.lw)?el.lw*BASE0:el&&okNum(el.width)?el.widt
 const SW=w=>f2(w*LB());   /* stroke-width attribute value */
 /* arrowheads grow (gently) with lines thicker than the default */
 const arrowK=(w,base)=>Math.max(1,Math.sqrt(w/base));
-function newDoc(){return {format:'phaseplane-sketch',version:1,structStable:true,arrowScale:1.3,nextId:1,elements:[]};}
+/* Filippov mode: the page opened as index.html?filippov (or via filippov.html) is the Filippov tool; every drawing made or
+   opened there gets doc.mode = 'filippov'. The extra tools are shown whenever the current drawing is a Filippov drawing. */
+const FPAGE=/[?&]filippov\b/.test(location.search);
+function newDoc(){const d={format:'phaseplane-sketch',version:1,structStable:true,arrowScale:1.3,nextId:1,elements:[]};if(FPAGE)d.mode='filippov';return d;}
+const fmode=()=>doc.mode==='filippov';
 const AS=()=>(doc&&doc.arrowScale)||1;
 let doc=newDoc();
 const st={tool:'select',sel:new Set(),selNode:null,drag:null,pen:null,view:{x:-500,y:-350,k:1},space:false,
@@ -404,6 +414,31 @@ function mkLabel(x,y,text){return {id:doc.nextId++,type:'label',x,y,text,size:16
 /* annotation: a plain line/curve (axes, bifurcation branches, arrows). Like a label it takes no part in snapping or checks.
    dash ∈ {solid,dashed,dotted}; heads ∈ {none,end,both,mid} */
 function mkAnnot(nodes,closed){return {id:doc.nextId++,type:'annot',nodes,closed:!!closed,dash:st.annot.dash,heads:closed&&st.annot.heads!=='mid'?'none':st.annot.heads};}
+/* ---------- Filippov: straight discontinuity line Σ ----------
+   {type:'sigma', x0,y0,x1,y1, cuts:[t…] (0<t<1, increasing), segs:[{kind:'cross'|'attr'|'rep', dir}] (cuts.length+1 entries)}
+   u = direction from (x0,y0) to (x1,y1); S₁ is the side of the normal n = (u.y, −u.x) (for a line drawn left→right: above).
+   crossing segment: dir 1 = flow crosses S₁→S₂, −1 = S₂→S₁, 0 = not specified;
+   sliding segment (attracting / repelling): dir 1 = sliding flow along u, −1 = against u, 0 = not specified. */
+function mkSigma(a,b){return {id:doc.nextId++,type:'sigma',x0:a.x,y0:a.y,x1:b.x,y1:b.y,cuts:[],segs:[{kind:'cross',dir:0}]};}
+function sgGeom(el){const a={x:el.x0,y:el.y0},b={x:el.x1,y:el.y1},v=vsub(b,a),L=Math.max(vlen(v),1e-9),u=vmul(v,1/L);return {a,b,u,n:{x:u.y,y:-u.x},L};}
+const sgBounds=el=>[0,...(el.cuts||[]),1];
+const sgPt=(el,t)=>({x:el.x0+(el.x1-el.x0)*t,y:el.y0+(el.y1-el.y0)*t});
+function sgProject(el,p){const g=sgGeom(el);const t=clamp(vdot(vsub(p,g.a),g.u)/g.L,0,1);const q=sgPt(el,t);return {t,pt:q,d:vdist(p,q)};}
+const sgSide=(el,p)=>{const g=sgGeom(el);return vdot(vsub(p,g.a),g.n);};/* >0: S₁, <0: S₂ */
+function sgSegAt(el,t){const B=sgBounds(el);for(let k=0;k<B.length-1;k++)if(t<=B[k+1])return k;return B.length-2;}
+function sgArrowChar(el,sg){const g=sgGeom(el),v=vmul(g.u,sg);const a=Math.round(Math.atan2(-v.y,v.x)/(Math.PI/4));return ['→','↗','↑','↖','←','↙','↓','↘'][((a%8)+8)%8];}
+/* division point between two segments: a short bar across Σ */
+function sgTick(el,t){const g=sgGeom(el),q=sgPt(el,t);return [vadd(q,vmul(g.n,7)),vsub(q,vmul(g.n,7))];}
+const SG_KIND={cross:'crossing',attr:'attracting sliding',rep:'repelling sliding'};
+const SG_W={cross:1.3,attr:4,rep:4};
+function sgParts(el){const B=sgBounds(el);return el.segs.map((sg,k)=>({k,kind:sg.kind,dir:sg.dir||0,t0:B[k],t1:B[k+1],a:sgPt(el,B[k]),b:sgPt(el,B[k+1])}));}
+/* crossing marks and sliding arrows of one segment (shared by screen/SVG/PDF and TikZ) */
+function sgMarks(el,part){const g=sgGeom(el),len=vdist(part.a,part.b),out={lines:[],heads:[]};if(!part.dir||len<8)return out;
+  if(part.kind==='cross'){const f=part.dir>0?vmul(g.n,-1):g.n,c=Math.max(1,Math.floor(len/70));
+    for(let i=0;i<c;i++){const p=vadd(part.a,vmul(g.u,len*(i+0.5)/c));out.lines.push([vsub(p,vmul(f,7)),vadd(p,vmul(f,7))]);out.heads.push({p:vadd(p,vmul(f,4)),t:f,L:7,W:5.5});}}
+  else{const t=vmul(g.u,part.dir),c=Math.max(1,Math.round(len/150));
+    for(let i=0;i<c;i++)out.heads.push({p:vadd(part.a,vmul(g.u,len*(i+0.5)/c)),t,L:13,W:10});}
+  return out;}
 function mkFill(nodes,holes,color){const el={id:doc.nextId++,type:'fill',nodes,closed:true,color};if(holes&&holes.length)el.holes=holes;return el;}
 
 const EQNAME={sink:'sink',source:'source',saddle:'saddle',sn:'saddle-node'};
@@ -414,6 +449,7 @@ function elName(el){if(!el)return '?';
   if(el.type==='boundary')return 'boundary #'+el.id;
   if(el.type==='fill')return 'background fill #'+el.id;
   if(el.type==='annot')return 'annotation #'+el.id;
+  if(el.type==='sigma')return 'discontinuity line Σ #'+el.id;
   return 'label #'+el.id;}
 
 function eqPorts(e){const Pp=[],c={x:e.x,y:e.y};
@@ -474,7 +510,7 @@ function endNode(tr,which){return which==='start'?tr.nodes[0]:tr.nodes[tr.nodes.
 function nearEndPoint(tr,which){const f=flatten(tr);if(f.total<1e-6)return endNode(tr,which);
   const d=Math.min(15,f.total*0.3);return atArc(f,which==='start'?d/f.total:1-d/f.total).p;}
 
-function resolveAll(){settleSN();const ids=new Map(doc.elements.map(e=>[e.id,e]));
+function resolveAll(){settleSN();settleSigma();const ids=new Map(doc.elements.map(e=>[e.id,e]));
   for(const el of doc.elements)if(el.type==='traj')resolveTraj(el,ids);}
 function resolveTraj(tr,ids){
   for(const which of ['start','end']){const b=tr[which];if(!b)continue;const tg=ids.get(b.el);
@@ -489,7 +525,13 @@ function resolveTraj(tr,ids){
       if(which==='start'){const L=clamp(Math.hypot(n.ox,n.oy),8,18);n.ox=T.x*L;n.oy=T.y*L;}
       else{const L=clamp(Math.hypot(n.ix,n.iy),8,18);n.ix=-T.x*L;n.iy=-T.y*L;}}
     else if(tg.type==='boundary'){b.t=clamp(b.t,0,segCount(tg));const c=pathPt(tg,b.t);n.x=c.x;n.y=c.y;}
+    else if(tg.type==='sigma'){b.t=clamp(b.t,0,1);const c=sgPt(tg,b.t);n.x=c.x;n.y=c.y;}
     else tr[which]=null;}}
+/* free trajectory ends lying on a discontinuity line Σ get attached to it (also for drawings made before attachment existed) */
+function settleSigma(){const S=doc.elements.filter(e=>e.type==='sigma');if(!S.length)return;
+  for(const tr of doc.elements){if(tr.type!=='traj')continue;
+    for(const w of ['start','end']){if(tr[w])continue;const q=endNode(tr,w);
+      for(const sg of S){const g=sgGeom(sg),t=vdot(vsub(q,g.a),g.u)/g.L;if(t<-1e-6||t>1+1e-6)continue;if(sgProject(sg,q).d<0.5){tr[w]={el:sg.id,t:clamp(t,0,1)};break;}}}}}
 
 function trajWidth(tr){const own=widthOf(tr,0);if(own)return own;const w=tr.weight||'auto';if(w==='thick')return W_SEP;if(w==='normal')return W_TRAJ;
   return (isSepBinding(tr.start)||isSepBinding(tr.end))?W_SEP:W_TRAJ;}
@@ -513,6 +555,7 @@ function compat(tg,b,role,tr,which,opt={}){
   if(tg.type==='cycle'){const need=cycleRole(tg.stability,b.side);
     if(need!==role)return no(`trajectories ${need==='end'?'approach':'leave'} ${elName(tg)} from ${b.side>0?'inside':'outside'}`);return yes;}
   if(tg.type==='boundary')return yes;
+  if(tg.type==='sigma')return yes;/* the Σ checks in validate() judge ends on Σ by segment type */
   return no('cannot attach');}
 
 /* look for a magnet target near p for the end `which` of trajectory tr */
@@ -525,13 +568,14 @@ function findSnap(p,tr,which){if(!st.magnet)return null;
       if(nr.d<R){const b={el:el.id,t:nr.t};
         if(el.type==='cycle'){const nb=nearEndPoint(tr,which);b.side=pointInPoly(flatten(el).pts,nb)?1:-1;}
         cands.push({tg:el,b,pos:nr.pt,d:nr.d});}}
+    else if(el.type==='sigma'&&tr.type==='traj'){const q=sgProject(el,p);if(q.d<R)cands.push({tg:el,sigma:true,b:{el:el.id,t:q.t},pos:q.pt,d:q.d});}
     else if(el.type==='traj'&&tr.type==='traj'){/* join: free end -> free start of another trajectory and vice versa */
       const q=which==='end'?(!el.start&&el.nodes[0]):(!el.end&&endNode(el,'end'));
       if(q){const d=vdist(p,q);if(d<R)cands.push({tg:el,join:true,pos:{x:q.x,y:q.y},d:d-4});}}}
   if(!cands.length)return null;cands.sort((a,b)=>a.d-b.d);
   const role=which==='start'?'start':'end',other=which==='start'?'end':'start',orole=role==='start'?'end':'start';
   let firstWhy=null;
-  for(const c of cands){if(c.join)return {...c,reverse:false};
+  for(const c of cands){if(c.join||c.sigma)return {...c,reverse:false};
     const r=compat(c.tg,c.b,role,tr,which);if(r.ok)return {...c,reverse:false};
     const r2=compat(c.tg,c.b,orole,tr,which);
     if(r2.ok){const ob=tr[other];let ok=true;
@@ -547,7 +591,8 @@ function joinTraj(tr,which,other){const [A,B]=which==='end'?[tr,other]:[other,tr
   tr.nodes=nodes;tr.start=start;tr.end=end;tr.arrows=Math.max(A.arrows,B.arrows);
   if(A.weight&&A.weight!=='auto')tr.weight=A.weight;
   doc.elements=doc.elements.filter(e=>e!==other);st.sel.delete(other.id);}
-function applySnap(tr,which,s){if(!s||s.fail)return;if(s.join){joinTraj(tr,which,s.tg);resolveAll();return;}tr[which]=s.b;if(s.reverse)reversePath(tr);resolveAll();}
+function applySnap(tr,which,s){if(!s||s.fail)return;
+  if(s.join){joinTraj(tr,which,s.tg);resolveAll();return;}tr[which]=s.b;if(s.reverse)reversePath(tr);resolveAll();}
 
 /* =====================================================================
    Validation
@@ -603,10 +648,35 @@ function validate(){
       if(tg.type==='boundary'&&tr.nodes.length>=2){const f=flatten(tr),pts=f.pts;
         const tan=w==='start'?vsub(pts[1],pts[0]):vsub(pts[pts.length-1],pts[pts.length-2]);
         if(vdot(vnorm(tan),crossDirAt(tg,pathTan(tg,b.t)))<=0)addHard('bnddir',tr.id,tg.id,endNode(tr,w),`${elName(tr)} crosses ${elName(tg)} against its direction`);}}}
+  /* Filippov: trajectories and orbits against the discontinuity lines Σ */
+  const sigmas=els.filter(e=>e.type==='sigma');
+  for(const S of sigmas){const g=sgGeom(S);const side=q=>{const v=sgSide(S,q);return v>0.5?1:v<-0.5?-1:0;};
+    const onS=q=>{const t=vdot(vsub(q,g.a),g.u)/g.L;return t>=-1e-6&&t<=1+1e-6;};
+    const sName=v=>v>0?'S₁':'S₂';
+    for(const cv of curves){if(cv.kind!=='traj'&&cv.kind!=='cycle')continue;const el=cv.el,fw=cv.kind==='cycle'?(el.dir||1):1,P_=cv.pts;
+      /* crossings: sign changes of the side (points on Σ are skipped, so touching is not crossing) */
+      let last=0,lp=null;
+      for(const q of P_){const sd=side(q);if(!sd)continue;
+        if(last&&sd!==last){const sa=sgSide(S,lp),sb=sgSide(S,q),x=vadd(lp,vmul(vsub(q,lp),sa/(sa-sb)));
+          if(onS(x)){const sg=S.segs[sgSegAt(S,clamp(vdot(vsub(x,g.a),g.u)/g.L,0,1))];const from=fw>0?last:sd;
+            if(sg.kind!=='cross')addHard('sgslide',el.id,S.id,x,`${elName(el)} crosses ${sg.kind==='attr'?'an attracting':'a repelling'} sliding segment of Σ`);
+            else if(sg.dir&&(sg.dir>0)!==(from>0))addHard('sgdir',el.id,S.id,x,`${elName(el)} crosses Σ from ${sName(from)}, against its crossing direction`);}}
+        last=sd;lp=q;}
+      /* trajectory ends lying on Σ */
+      if(cv.kind==='traj')for(const w of ['start','end']){const q=endNode(el,w),pr=sgProject(S,q);if(pr.d>1.5||!onS(q))continue;
+        const sg=S.segs[sgSegAt(S,pr.t)];let sd=0;const seq=w==='start'?P_:P_.slice().reverse();for(const r of seq){sd=side(r);if(sd)break;}
+        if(sg.kind==='rep'&&w==='end')addHard('sgend',el.id,S.id,q,`${elName(el)} ends on a repelling sliding segment of Σ (the flow leaves it)`);
+        else if(sg.kind==='attr'&&w==='start')addHard('sgend',el.id,S.id,q,`${elName(el)} starts on an attracting sliding segment of Σ (the flow arrives there)`);
+        else if(sg.kind==='cross'&&sg.dir&&sd){const fromS=sg.dir>0?1:-1;
+          if(w==='end'&&sd!==fromS)addHard('sgend',el.id,S.id,q,`${elName(el)} arrives at Σ from ${sName(sd)}, but the flow crosses this segment from ${sName(fromS)}`);
+          if(w==='start'&&sd===fromS)addHard('sgend',el.id,S.id,q,`${elName(el)} leaves Σ into ${sName(sd)}, but the flow crosses this segment into ${sName(-fromS)}`);}}}}
+  const meetsSigma=poly=>sigmas.some(S=>{const g=sgGeom(S);let pos=false,neg=false;
+    for(const q of poly){const t=vdot(vsub(q,g.a),g.u)/g.L;if(t<0||t>1)continue;const v=sgSide(S,q);if(v>0.5)pos=true;else if(v<-0.5)neg=true;else return true;}return pos&&neg;});
   /* warnings */
   const eqs=els.filter(e=>e.type==='eq');
   for(const el of els){if(!((el.type==='cycle')||(el.type==='boundary'&&el.closed)))continue;
-    const poly=flatten(el).pts;let idx=0,n=0;for(const e of eqs)if(pointInPoly(poly,e)){idx+=eqIndex(e);n++;}
+    const poly=flatten(el).pts;if(sigmas.length&&meetsSigma(poly))continue;/* index theory does not apply across Σ */
+    let idx=0,n=0;for(const e of eqs)if(pointInPoly(poly,e)){idx+=eqIndex(e);n++;}
     if(idx!==1)warn.push({ids:[el.id],msg:`Index sum inside ${elName(el)} is ${idx} (should be 1${n?'':'; it encloses no equilibrium'})`});}
   if(doc.structStable){
     for(const e of eqs)if(e.kind==='sn')warn.push({ids:[e.id],msg:`${elName(e)} is not structurally stable`});
@@ -686,6 +756,15 @@ function renderElement(el,exp){
     s+=`<path d="${d}" fill="${col}" fill-rule="evenodd" stroke="none"${exp?'':` pointer-events="${sel?'all':'none'}"`}/>`;
     if(sel)s+=`<path d="${d}" fill="none" stroke="${SELC}" stroke-width="${2/k}" stroke-dasharray="${6/k} ${4/k}" pointer-events="none"/>`;
     s+='</g>';}
+  else if(el.type==='sigma'){const col=colOf(el,INK),A={x:el.x0,y:el.y0},B={x:el.x1,y:el.y1};s+=`<g${gid}>`;
+    if(sel)s+=`<path d="M${P(A)}L${P(B)}" stroke="${SELC}" stroke-opacity=".35" stroke-width="${hl+4}"/>`;
+    if(!exp)s+=`<path d="M${P(A)}L${P(B)}" stroke="transparent" stroke-width="${hw}"/>`;
+    for(const pt of sgParts(el)){
+      s+=`<path d="M${P(pt.a)}L${P(pt.b)}" stroke="${col}" stroke-width="${SW(SG_W[pt.kind])}"${pt.kind==='rep'?` stroke-dasharray="${f2(9*LB())} ${f2(6*LB())}"`:''}/>`;
+      const m=sgMarks(el,pt);for(const [a,b] of m.lines)s+=`<path d="M${P(a)}L${P(b)}" stroke="${col}" stroke-width="${SW(1.1)}"/>`;
+      for(const h of m.heads)s+=`<path d="${arrowHead(h.p,h.t,h.L,h.W)}" fill="${col}"/>`;}
+    for(const t of el.cuts||[]){const [a,b]=sgTick(el,t);s+=`<path d="M${P(a)}L${P(b)}" stroke="${col}" stroke-width="${SW(1.8)}"/>`;}
+    s+='</g>';}
   else if(el.type==='annot'){const d=pathD(el),col=colOf(el,INK),w=widthOf(el,W_TRAJ),ak=arrowK(w,W_SEP);s+=`<g${gid}>`;
     if(sel)s+=`<path d="${d}" fill="none" stroke="${SELC}" stroke-opacity=".35" stroke-width="${hl+w-1.3}" stroke-linecap="round"/>`;
     if(!exp)s+=`<path d="${d}" fill="none" stroke="transparent" stroke-width="${hw}"/>`;
@@ -745,7 +824,7 @@ function boundaryMarks(el,ak=1){const fl=flatten(el),out=[];if(fl.total<1)return
   for(let i=0;i<n;i++){const fr=el.closed?(i+0.5)/n:(n===1?0.5:(i+0.5)/n);const a=atArc(fl,fr),nn=crossDirAt(el,a.tan);
     const q=AS()*ak;out.push({a:vsub(a.p,vmul(nn,5*q)),b:vadd(a.p,vmul(nn,6*q)),h:vadd(a.p,vmul(nn,9*q)),n:nn,p:a.p});}
   return out;}
-const ORDER={fill:-1,boundary:0,cycle:1,traj:2,annot:2.5,eq:3,label:4};
+const ORDER={fill:-1,boundary:0,sigma:0.5,cycle:1,traj:2,annot:2.5,eq:3,label:4};
 function renderScene(exp,only){let s='';
   const els=doc.elements.filter(e=>!only||only.has(e.id)).sort((a,b)=>(ORDER[a.type]??5)-(ORDER[b.type]??5));
   for(const el of els)s+=renderElement(el,exp);return s;}
@@ -757,6 +836,7 @@ function elBBox(el){
   if(el.type==='eq'){const r=(el.kind==='saddle'||el.kind==='sn')?el.len:(el.spiral&&el.spiral!=='none'?17:R_EQ);
     return {x0:el.x-r,y0:el.y-r,x1:el.x+r,y1:el.y+r};}
   if(el.type==='label')return labelBox(el);
+  if(el.type==='sigma')return {x0:Math.min(el.x0,el.x1),y0:Math.min(el.y0,el.y1),x1:Math.max(el.x0,el.x1),y1:Math.max(el.y0,el.y1)};
   return {x0:0,y0:0,x1:0,y1:0};}
 function unionBox(els){let b=null;for(const el of els){const q=elBBox(el);
     b=b?{x0:Math.min(b.x0,q.x0),y0:Math.min(b.y0,q.y0),x1:Math.max(b.x1,q.x1),y1:Math.max(b.y1,q.y1)}:{...q};}return b;}
@@ -769,6 +849,17 @@ function renderOverlay(){const k=st.view.k;let s='';
     return `<circle ${attr} cx="${f2(x)}" cy="${f2(y)}" r="4.2" fill="#fff" stroke="${SELC}" stroke-width="1.4"/>`;};
   const els=selEls();
   if(st.tool==='select'){
+    if(els.length===1&&els[0].type==='sigma'&&st.tool==='select'){const el=els[0],g=sgGeom(el);
+      const ss=st.selSeg&&st.selSeg.id===el.id?st.selSeg.k:null,sc=st.selCut&&st.selCut.id===el.id?st.selCut.i:null;
+      sgParts(el).forEach(pt=>{const a=w2s(pt.a),b=w2s(pt.b),m=w2s(sgPt(el,(pt.t0+pt.t1)/2));
+        if(pt.k===ss)s+=`<path d="M${f2(a.x)} ${f2(a.y)}L${f2(b.x)} ${f2(b.y)}" stroke="${SELC}" stroke-width="10" stroke-opacity=".3"/>`;
+        if(el.segs.length>1){const q={x:m.x-g.n.x*16,y:m.y-g.n.y*16};s+=`<text x="${f2(q.x)}" y="${f2(q.y)}" font-size="12" font-family="system-ui,sans-serif" font-weight="600" fill="${SELC}" text-anchor="middle" dominant-baseline="central">${pt.k+1}</text>`;}});
+      for(const [i,q] of [[0,{x:el.x0,y:el.y0}],[1,{x:el.x1,y:el.y1}]]){const c=w2s(q);
+        if(st.touchUI)s+=`<circle data-h="sgE:${i}" cx="${f2(c.x)}" cy="${f2(c.y)}" r="12" fill="transparent"/>`;
+        s+=`<rect data-h="sgE:${i}" x="${f2(c.x-5)}" y="${f2(c.y-5)}" width="10" height="10" fill="#fff" stroke="${SELC}" stroke-width="1.5" style="cursor:move"/>`;}
+      (el.cuts||[]).forEach((t,i)=>{const c=w2s(sgPt(el,t));
+        if(st.touchUI)s+=`<circle data-h="sgC:${i}" cx="${f2(c.x)}" cy="${f2(c.y)}" r="12" fill="transparent"/>`;
+        s+=`<path data-h="sgC:${i}" d="M${f2(c.x)} ${f2(c.y-6.5)}L${f2(c.x+6.5)} ${f2(c.y)}L${f2(c.x)} ${f2(c.y+6.5)}L${f2(c.x-6.5)} ${f2(c.y)}Z" fill="${i===sc?SELC:'#fff'}" stroke="${SELC}" stroke-width="1.5" style="cursor:ew-resize"/>`;});}
     if(els.length===1&&hasNodes(els[0])){const el=els[0],n=el.nodes.length;
       if(st.touchUI){/* invisible, larger tap targets for pen and finger (node targets above handle targets) */
         const T=(attr,q)=>`<circle ${attr} cx="${f2(q.x)}" cy="${f2(q.y)}" r="12" fill="transparent"/>`;
@@ -824,6 +915,7 @@ function renderOverlay(){const k=st.view.k;let s='';
         if(!best||sc<best.sc)best={sc,x0,y0};if(sc===0)break outer;}
       nb.style.left=best.x0+'px';nb.style.top=best.y0+'px';}
     else nb.hidden=true;}
+  if(dr&&dr.type==='sigmaNew'){const a=w2s(dr.p0),b=w2s(dr.p1);s+=`<path d="M${f2(a.x)} ${f2(a.y)}L${f2(b.x)} ${f2(b.y)}" stroke="#111" stroke-width="1.6" stroke-dasharray="6 4"/>`;}
   {const rg=dr&&dr.type==='region'?{x:Math.min(dr.p0.x,dr.p1.x),y:Math.min(dr.p0.y,dr.p1.y),w:Math.abs(dr.p1.x-dr.p0.x),h:Math.abs(dr.p1.y-dr.p0.y)}:st.region;
     const bar=$('regionBar');
     if(rg&&st.tool==='region'){const A=w2s(rg),B=w2s({x:rg.x+rg.w,y:rg.y+rg.h});
@@ -861,6 +953,7 @@ function renderGrid(){if(!st.grid){gridG.innerHTML='';return;}
 
 let rafPending=false;
 function refresh(opts={}){
+  if(st.uiMode!==fmode())applyModeUI();
   st.valid=validate();
   worldG.setAttribute('transform',`translate(${f2(-st.view.x*st.view.k)},${f2(-st.view.y*st.view.k)}) scale(${st.view.k})`);
   for(const id of [...st.sel])if(!byId(id))st.sel.delete(id);
@@ -896,7 +989,7 @@ function redo(){if(!st.redo.length)return;st.undo.push(snapshot());doc=JSON.pars
 /* Autosave: one slot per browser tab (tab id kept in sessionStorage, so a reload restores the same tab's
    drawing). A brand-new tab starts from the most recently saved slot of any tab, then writes its own slot.
    A duplicated tab inherits the id; a BroadcastChannel query detects that and gives it a fresh id. */
-const AUTOKEY='phaseplane-autosave:',INST=Math.random().toString(36).slice(2,10);
+const AUTOKEY=FPAGE?'phaseplane-filippov-autosave:':'phaseplane-autosave:',INST=Math.random().toString(36).slice(2,10);
 let TAB=null;try{TAB=sessionStorage.getItem('phaseplane-tab');}catch(e){}
 const freshTab=!TAB;
 function newTabId(){TAB=Math.random().toString(36).slice(2,10);try{sessionStorage.setItem('phaseplane-tab',TAB);}catch(e){}}
@@ -913,7 +1006,7 @@ function autosave(){try{localStorage.setItem(AUTOKEY+TAB,JSON.stringify({date:Da
     for(const x of autosaveSlots().slice(12))localStorage.removeItem(x.k);}catch(e){}}
 function restoreAutosave(){const slots=autosaveSlots();let src=freshTab?null:slots.find(x=>x.k===AUTOKEY+TAB);
   if(!src&&slots.length)src=slots[0];let txt=src&&src.doc;
-  if(!txt){try{txt=localStorage.getItem('phaseplane-autosave');}catch(e){}}
+  if(!txt&&!FPAGE){try{txt=localStorage.getItem('phaseplane-autosave');}catch(e){}}
   if(!txt)return;try{const o=JSON.parse(txt);if(o&&Array.isArray(o.elements))doc=Object.assign(newDoc(),o);}catch(e){}}
 
 /* =====================================================================
@@ -931,6 +1024,7 @@ const ICON={
  cycle:'<ellipse cx="14" cy="14" rx="10" ry="7.5" fill="none" stroke="#111" stroke-width="2"/><path d="M14 6.5l-4 -2.3v4.6z" fill="#111"/>',
  boundary:'<path d="M4 20C9 10 18 22 24 9" fill="none" stroke="#c26b00" stroke-width="1.8"/><path d="M9 13l-2-5M17 17l1-5" stroke="#c26b00" stroke-width="1.2"/><path d="M7 6.5l-1.6 3 2.9-.6zM18.4 10.5l-2 2.5 3 .3z" fill="#c26b00"/>',
  region:'<rect x="4" y="6" width="20" height="15" fill="none" stroke="#2f81f7" stroke-width="1.6" stroke-dasharray="3 2"/><path d="M9 17C12 10 16 15 20 9" fill="none" stroke="#111" stroke-width="1.4"/>',
+ sigma:'<path d="M3 14H25" stroke="#111" stroke-width="1.3"/><path d="M12 14H25" stroke="#111" stroke-width="4"/><path d="M15.5 10.6l4.6 3.4-4.6 3.4z" fill="#fff"/><path d="M6 7v4M6 21v-4" stroke="#111" stroke-width="1.1"/><path d="M6 12.6l-2-3h4zM6 15.4l-2 3h4z" fill="#111"/><text x="3" y="8" font-size="7" font-family="serif" font-style="italic" fill="#111">Σ</text>',
  annot:'<path d="M5 23V5M5 23H24" fill="none" stroke="#111" stroke-width="1.5"/><path d="M5 2.5l-2.6 4.5h5.2zM26.5 23l-4.5-2.6v5.2z" fill="#111"/><path d="M8 19C12 18 13 9 22 8" fill="none" stroke="#1f6feb" stroke-width="1.6" stroke-dasharray="3 2.2"/>',
  fill:'<path d="M3 24V12C9 8 12 15 17 11S24 6 25 6V24Z" fill="#dbe9ff"/><path d="M3 12C9 8 12 15 17 11S24 6 25 6" fill="none" stroke="#111" stroke-width="1.6"/><path d="M16 22l-4-4 5-5 4 4z" fill="#fff1bd" stroke="#333" stroke-width="1.2"/><path d="M21 17q2 3 0 4" fill="none" stroke="#1f6feb" stroke-width="1.5"/>',
  label:'<text x="14" y="20" text-anchor="middle" font-family="Times New Roman,serif" font-style="italic" font-size="17" fill="#111">x₁</text>'};
@@ -938,13 +1032,13 @@ const TOOLS=[
  ['select','Select / edit (V)','V'],['pan','Pan (H)','H'],null,
  ['traj','Trajectory, freehand (T)','T'],['pen','Trajectory, Bézier pen (P)','P'],null,
  ['sink','Sink (1)','1'],['source','Source (2)','2'],['saddle','Saddle (3)','3'],['sn','Saddle-node (4) – codim 1','4'],null,
- ['cycle','Periodic orbit (C) – click or draw a loop','C'],['boundary','Inflow/outflow boundary (B)','B'],['fill','Background fill (F) – tap inside a region, or draw a shape','F'],['annot','Annotation (A) – lines and arrows, never checked','A'],null,['label','Text label (L)','L'],['region','Region: copy a rectangle as image or sketch (G)','G']];
+ ['sigma','Discontinuity line Σ (D) – drag a straight line','D','f'],['cycle','Periodic orbit (C) – click or draw a loop','C'],['boundary','Inflow/outflow boundary (B)','B'],['fill','Background fill (F) – tap inside a region, or draw a shape','F'],['annot','Annotation (A) – lines and arrows, never checked','A'],null,['label','Text label (L)','L'],['region','Region: copy a rectangle as image or sketch (G)','G']];
 function buildTools(){const box=$('tools');box.innerHTML='';
-  for(const t of TOOLS){if(!t){const d=document.createElement('div');d.className='grp';box.appendChild(d);continue;}
+  for(const t of TOOLS){if(t&&t[3]==='f'&&!fmode())continue;if(!t){const d=document.createElement('div');d.className='grp';box.appendChild(d);continue;}
     const b=document.createElement('button');b.title=t[1];b.dataset.tool=t[0];
     b.innerHTML=`<svg viewBox="0 0 28 28">${ICON[t[0]]}</svg><span class="k">${t[2]}</span>`;
     b.onclick=()=>setTool(t[0]);box.appendChild(b);}}
-function setTool(t){if(t!=='region')st.region=null;if(t==='sn'&&doc.structStable){setMsg('Saddle-nodes need “Structurally stable” switched off',true);return;}
+function setTool(t){if(t==='sigma'&&!fmode())return;if(t!=='region')st.region=null;if(t==='sn'&&doc.structStable){setMsg('Saddle-nodes need “Structurally stable” switched off',true);return;}
   if(st.pen)finishPen(true);st.tool=t;st.magnets=[];st.lastDown=null;if(t==='fill'){st.sel.clear();st.selNode=null;}
   svg.style.cursor=t==='pan'?'grab':t==='select'?'default':'crosshair';st.panelDirty=true;refresh();}
 function updateToolbar(){for(const b of document.querySelectorAll('#tools button')){b.classList.toggle('on',b.dataset.tool===st.tool);
@@ -955,6 +1049,7 @@ const TOOLHINT={region:'Drag a rectangle, then choose Copy image or Copy sketch'
   traj:'Draw a trajectory in the direction of the flow; ends snap to targets',pen:'Click / click-drag to add nodes; finish with ✓, Enter, a double-click, a tap on the last node, or by ending on a snap target',
   sink:'Click to place a sink',source:'Click to place a source',saddle:'Click to place a saddle',sn:'Click to place a saddle-node',
   cycle:'Click for an ellipse, or draw a closed loop',boundary:'Draw a boundary curve (close the loop for a trapping region)',label:'Click to place a label',
+  sigma:'Drag to draw the discontinuity line Σ (snaps to horizontal / vertical / 45°); then set its segments on the right; double-tap Σ to split a segment',
   annot:'Drag to draw freely (or straight with “Straight” on / Shift); tap to place corner points, finish with ✓, a tap on the last node, a double-tap or Enter',
   fill:'Tap inside a region to fill it with the active colour (tap a fill to recolour it; with “no colour” a tap removes it); drag to draw a shape'};
 function renderStatus(){$('stTool').textContent=TOOLHINT[st.tool]||'';const m=$('stMsg');m.textContent=st.msg||'';m.className='msg'+(st.msgBad?' bad':'');
@@ -1002,6 +1097,7 @@ svg.addEventListener('pointerdown',e=>{
   const t=st.tool;
   if(t==='select')return downSelect(e,p);
   if(t==='region'){st.region=null;st.drag={type:'region',p0:p,p1:p};renderOverlay();return;}
+  if(t==='sigma'){const q=gsnap(p);st.drag={type:'sigmaNew',p0:q,p1:q};renderOverlay();return;}
   if(t==='traj'||t==='boundary'||t==='cycle'||t==='fill'){st.drag={type:'stroke',tool:t,pts:[p],color:t==='boundary'?BNDC:t==='fill'?'#6a717c':INK};
     if(t==='traj'){const m=findSnap(p,fakeTraj(p),'start');st.magnets=m?[m]:[];}return;}
   if(t==='pen')return downPen(e,p);
@@ -1023,6 +1119,8 @@ function downSelect(e,p){
     if(kind==='sc'||kind==='rot'){const els=selEls(),b=unionBox(els);
       st.drag={type:kind==='sc'?'scale':'rotate',handle:arg,box:b,before,base:JSON.parse(before),p0:p,ids:[...st.sel]};return;}
     if(kind==='eqrot'||kind==='eqspread'){st.drag={type:kind,id:el.id,before};return;}
+    if(kind==='sgE'||kind==='sgC'){const i=+arg;if(kind==='sgC'){st.selCut={id:el.id,i};st.selSeg=null;st.panelDirty=true;}
+      st.drag={type:kind,id:el.id,i,before,moved:false};renderOverlay();renderPanel();return;}
     if(kind==='mv'){st.drag={type:'move',before,base:JSON.parse(before),p0:p,moved:false,ids:[...st.sel]};return;}}
   const id=hitId(e.target);
   if(id!=null){if(e.shiftKey){if(st.sel.has(id))st.sel.delete(id);else st.sel.add(id);}
@@ -1050,6 +1148,10 @@ svg.addEventListener('pointermove',e=>{
   if(d.type==='penhandle'){const nd=st.pen.nodes[st.pen.nodes.length-1];const v=vsub(p,nd);
     if(vlen(v)*st.view.k>(st.coarse?9:3)){nd.ox=v.x;nd.oy=v.y;nd.ix=-v.x;nd.iy=-v.y;nd.smooth=true;}else if(st.coarse){nd.ox=nd.oy=nd.ix=nd.iy=0;nd.smooth=false;}renderOverlay();return;}
   if(d.type==='region'){d.p1=p;renderOverlay();return;}
+  if(d.type==='sigmaNew'){d.p1=sgSnapEnd(d.p0,gsnap(p),e.shiftKey);renderOverlay();return;}
+  if(d.type==='sgE'){const el=byId(d.id);const o=d.i?{x:el.x0,y:el.y0}:{x:el.x1,y:el.y1};const q=sgSnapEnd(o,gsnap(p),e.shiftKey);
+    if(vdist(o,q)*st.view.k>12){if(d.i){el.x1=q.x;el.y1=q.y;}else{el.x0=q.x;el.y0=q.y;}}d.moved=true;schedule();return;}
+  if(d.type==='sgC'){const el=byId(d.id);const B=sgBounds(el),i=d.i;el.cuts[i]=clamp(sgProject(el,p).t,B[i]+0.01,B[i+2]-0.01);d.moved=true;schedule();return;}
   if(d.type==='marquee'){d.p1=p;const x0=Math.min(d.p0.x,p.x),x1=Math.max(d.p0.x,p.x),y0=Math.min(d.p0.y,p.y),y1=Math.max(d.p0.y,p.y);
     st.sel=new Set(d.prev);for(const el of doc.elements){const b=elBBox(el);if(b.x0>=x0&&b.x1<=x1&&b.y0>=y0&&b.y1<=y1)st.sel.add(el.id);}
     schedule();return;}
@@ -1085,9 +1187,16 @@ svg.addEventListener('pointerup',e=>{if(ignorePtr(e,'up'))return;st.ptr=null;con
   if(d.type==='penhandle'){if(st.pen&&st.pen.finishOnUp){finishPen(true);return;}renderOverlay();return;}
   if(d.type==='marquee'){if(vdist(d.p0,d.p1)*st.view.k<3){const f=fillAt(d.p0);if(f){if(d.add)st.sel.add(f.id);else st.sel=new Set([f.id]);}}
     st.panelDirty=true;refresh();return;}
+  if(d.type==='sigmaNew'){const a=d.p0,b=d.p1;if(vdist(a,b)*st.view.k<20){setMsg('Drag to draw the discontinuity line Σ',true);refresh();return;}
+    const before=snapshot();const el=mkSigma(a,b);const g=sgGeom(el);
+    const L1=mkLabel(b.x+g.n.x*20-g.u.x*14,b.y+g.n.y*20-g.u.y*14,'$S_1$'),L2=mkLabel(b.x-g.n.x*20-g.u.x*14,b.y-g.n.y*20-g.u.y*14,'$S_2$'),L3=mkLabel(b.x+g.u.x*16,b.y+g.u.y*16,'$\\Sigma$');
+    doc.elements.push(el,L1,L2,L3);setTool('select');st.sel=new Set([el.id]);
+    commit(before,'Discontinuity line Σ added – set its segments (crossing / sliding) on the right; double-tap Σ to split it');return;}
+  if(d.type==='sgE'||d.type==='sgC'){if(d.moved)commit(d.before,d.type==='sgE'?'Σ end moved':'Σ division point moved');else{st.panelDirty=true;refresh();}return;}
   if(d.type==='region'){const r={x:Math.min(d.p0.x,d.p1.x),y:Math.min(d.p0.y,d.p1.y),w:Math.abs(d.p1.x-d.p0.x),h:Math.abs(d.p1.y-d.p0.y)};
     st.region=(r.w*st.view.k>6&&r.h*st.view.k>6)?r:null;renderOverlay();return;}
-  if(d.type==='move'){if(d.moved)commit(d.before,'Moved');else refresh();return;}
+  if(d.type==='move'){if(d.moved)commit(d.before,'Moved');
+    else{const el=d.ids.length===1&&byId(d.ids[0]);if(el&&el.type==='sigma'){st.selSeg={id:el.id,k:sgSegAt(el,sgProject(el,d.p0).t)};st.selCut=null;st.panelDirty=true;}refresh();}return;}
   if(d.type==='scale'||d.type==='rotate'){commit(d.before,d.type==='scale'?'Scaled':'Rotated');return;}
   if(d.type==='eqrot'||d.type==='eqspread'){commit(d.before,'Saddle adjusted');return;}
   if(d.type==='node'||d.type==='hin'||d.type==='hout'){st.magnets=[];
@@ -1116,7 +1225,12 @@ function onDouble(e){
     commit(before,nd.smooth?'Node made smooth':'Node made a corner');return;}
   const id=hitId(tgt);if(id==null)return;const el=byId(id);
   if(el.type==='label'){st.sel=new Set([id]);st.panelDirty=true;refresh();const inp=document.querySelector('#props [data-prop="text"]');if(inp){inp.focus();inp.select();}return;}
-  if(hasNodes(el)){insertNode(el,p);}}
+  if(hasNodes(el)){insertNode(el,p);}
+  else if(el.type==='sigma')sgAddCut(el,p);}
+function sgAddCut(el,p){const t=sgProject(el,p).t,B=sgBounds(el);if(B.some(b=>Math.abs(b-t)*sgGeom(el).L*st.view.k<10)){setMsg('Too close to an end or division point',true);return;}
+  const before=snapshot(),k=sgSegAt(el,t);el.cuts.splice(k,0,t);el.segs.splice(k+1,0,{...el.segs[k]});
+  st.sel=new Set([el.id]);st.selSeg={id:el.id,k:k+1};st.selCut=null;st.panelDirty=true;commit(before,'Σ divided – set the type of each segment on the right');}
+function sgDelCut(el,i){const before=snapshot();el.cuts.splice(i,1);el.segs.splice(i+1,1);st.selCut=null;st.selSeg=null;st.panelDirty=true;commit(before,'Division point removed (the two segments are merged)');}
 svg.addEventListener('wheel',e=>{e.preventDefault();const f=Math.exp(-e.deltaY*(e.deltaMode===1?0.05:0.0015));zoomAt(toWorld(e),st.view.k*f);},{passive:false});
 svg.addEventListener('pointerleave',()=>{st.mouse=null;if(!st.drag){st.magnets=[];renderOverlay();}renderStatus();});
 
@@ -1136,7 +1250,12 @@ function affine(el,M){const mp=p=>({x:M.a*p.x+M.c*p.y+M.e,y:M.b*p.x+M.d*p.y+M.f}
   else if(el.type==='eq'){const q=mp(el);el.x=q.x;el.y=q.y;const u=lin(eqDir(el.angle));const na=dirDeg(u);
     if(el.kind==='saddle'){const s=lin(eqDir(el.angle+el.spread));let sp=((dirDeg(s)-na)%360+360)%360;if(sp>180)sp-=180;el.spread=clamp(Math.round(sp*10)/10,5,175);}
     el.angle=((na%360)+360)%360;if(det<0&&el.spiral&&el.spiral!=='none')el.spiral=el.spiral==='cw'?'ccw':'cw';}
-  else if(el.type==='label'){const q=mp(el);el.x=q.x;el.y=q.y;}}
+  else if(el.type==='label'){const q=mp(el);el.x=q.x;el.y=q.y;}
+  else if(el.type==='sigma'){const a=mp({x:el.x0,y:el.y0}),b=mp({x:el.x1,y:el.y1});el.x0=a.x;el.y0=a.y;el.x1=b.x;el.y1=b.y;
+    if(det<0){/* a reflection: reverse the line so that S₁/S₂ (and the crossing directions) keep their meaning */
+      [el.x0,el.y0,el.x1,el.y1]=[el.x1,el.y1,el.x0,el.y0];el.cuts=(el.cuts||[]).map(t=>1-t).reverse();
+      for(const tr of doc.elements)if(tr.type==='traj')for(const w of ['start','end'])if(tr[w]&&tr[w].el===el.id&&tr[w].t!=null)tr[w].t=1-tr[w].t;
+      el.segs=el.segs.slice().reverse().map(sg=>sg.kind==='cross'?sg:{...sg,dir:-(sg.dir||0)});}}}
 function scaleMatrix(d,p,e){const b=d.box,h=d.handle;const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;
   const hx=h.includes('w')?b.x0:h.includes('e')?b.x1:cx,hy=h.includes('n')?b.y0:h.includes('s')?b.y1:cy;
   let ax=e.altKey?cx:(h.includes('w')?b.x1:h.includes('e')?b.x0:cx),ay=e.altKey?cy:(h.includes('n')?b.y1:h.includes('s')?b.y0:cy);
@@ -1165,6 +1284,9 @@ function closedNodes(pts){let tot=0;for(let i=1;i<pts.length;i++)tot+=vdist(pts[
 function straightFrom(a,b){const v=vsub(b,a),L=vlen(v);if(L<1e-9)return {x:b.x,y:b.y};
   const ang=Math.round(Math.atan2(v.y,v.x)/(Math.PI/4))*(Math.PI/4),u={x:Math.cos(ang),y:Math.sin(ang)},l=vdot(v,u);
   return {x:a.x+u.x*l,y:a.y+u.y*l};}
+/* end point of Σ: snaps to horizontal, vertical or diagonal within 5° (always with Shift) */
+function sgSnapEnd(a,b,force){const v=vsub(b,a),L=vlen(v);if(L<1e-9)return b;const ang=Math.atan2(v.y,v.x),r=Math.round(ang/(Math.PI/4))*(Math.PI/4);
+  if(force||Math.abs(ang-r)<5*D2R)return {x:a.x+Math.cos(r)*L,y:a.y+Math.sin(r)*L};return b;}
 function finishStroke(d){const k=st.view.k,pts=d.pts;const before=snapshot();
   let tot=0;for(let i=1;i<pts.length;i++)tot+=vdist(pts[i],pts[i-1]);
   if(d.tool==='fill'){
@@ -1210,6 +1332,7 @@ function fillBarriers(){const out=[];/* every curve bounds a fill: list of polyl
       const onC=w=>{const bd=el[w];const tg=bd&&byId(bd.el);return tg&&tg.type==='cycle'?pathPt(tg,bd.t):null;};
       const a=onC('start'),z=onC('end');if(a)pts.unshift(a);if(z)pts.push(z);out.push(pts);}
     else if(el.type==='cycle'||el.type==='boundary'||el.type==='annot')out.push(flatten(el).pts);
+    else if(el.type==='sigma')out.push([{x:el.x0,y:el.y0},{x:el.x1,y:el.y1}]);
     else if(el.type==='eq')for(const q of eqPorts(el))if(q.dir&&!q.hidden)out.push([{x:el.x,y:el.y},q.pos]);}
   return out;}
 function fillAt(p){/* topmost existing fill containing p */
@@ -1451,7 +1574,8 @@ function sel_(prop,val,opts){return `<select data-prop="${prop}">${opts.map(([v,
 function num(prop,val,step=1,min='',max=''){return `<input type="number" data-prop="${prop}" value="${f2(val)}" step="${step}" min="${min}" max="${max}">`;}
 function bindingText(tr,w){const b=tr[w];if(!b)return 'free';const tg=byId(b.el);if(!tg)return 'free';
   let s=elName(tg);if(b.port&&b.port!=='c')s+=' ('+({u1:'unstable sep.',u2:'unstable sep.',s1:'stable sep.',s2:'stable sep.',cm:'centre-manifold sep.',h1:'hyperbolic sep.',h2:'hyperbolic sep.'})[b.port]+')';
-  if(b.side)s+=b.side>0?', inside':', outside';return s;}
+  if(b.side)s+=b.side>0?', inside':', outside';
+  if(tg.type==='sigma'){const sg=tg.segs[sgSegAt(tg,b.t)];if(sg)s+=` (${SG_KIND[sg.kind]} segment)`;}return s;}
 /* ---------- style controls (colour / line width), shared by single and multiple selections ---------- */
 const DEFCOL={annot:INK,traj:INK,cycle:INK,eq:INK,label:INK,boundary:BNDC,fill:FILL_COLORS[0][0]};
 const DEFW={cycle:W_CYC,boundary:W_BND,annot:W_TRAJ};
@@ -1519,6 +1643,14 @@ function renderPanel(){const box=$('props');const els=selEls();let h='';
         if(el.kind==='saddle')h+=row('Angle to stable (°)',num('spread',el.spread,5,10,170));
         h+=row('Separatrix stub',num('len',el.len,2,10,120));}
       h+=row('Position',`<span>${Math.round(el.x)}, ${Math.round(-el.y)}</span>`);}
+    else if(el.type==='sigma'){const ss=st.selSeg&&st.selSeg.id===el.id?st.selSeg.k:null,sc=st.selCut&&st.selCut.id===el.id?st.selCut.i:null;
+      h+=`<p class="hint">S₁ / S₂ are the two sides (see the labels placed with Σ). ${el.segs.length>1?'Segments are numbered on the drawing; tap one to highlight it.':'Double-tap Σ to divide it into segments.'}</p>`;
+      h+=`<div class="row sgrow sghead"><span>#</span><span>type</span><span>direction</span></div>`;
+      el.segs.forEach((sg,k)=>{const dirs=sg.kind==='cross'?[['0','—'],['1','S₁ → S₂'],['-1','S₂ → S₁']]:[['0','—'],['1',sgArrowChar(el,1)+' sliding'],['-1',sgArrowChar(el,-1)+' sliding']];
+        h+=`<div class="row sgrow${k===ss?' on':''}"><span>${k+1}</span><select data-sgkind="${k}" title="segment type">${Object.entries({cross:'crossing',attr:'attracting',rep:'repelling'}).map(([v,l])=>`<option value="${v}"${v===sg.kind?' selected':''}>${l}</option>`).join('')}</select>
+          <select data-sgdir="${k}">${dirs.map(([v,l])=>`<option value="${v}"${+v===(sg.dir||0)?' selected':''}>${l}</option>`).join('')}</select></div>`;});
+      h+=`<div class="btns">${sc!=null&&el.cuts[sc]!=null?`<button data-act="delcut">Delete division point ◇</button>`:''}</div>`;
+      h+=`<p class="hint">Crossing: thin line, optional crossing arrows. Attracting sliding: thick solid; repelling sliding: thick dashed; optional arrows for the sliding flow. Double-tap Σ to add a division point ◇; drag ◇ along Σ; select ◇ and press Delete (or the button) to remove it.</p>`;}
     else if(el.type==='annot'){h+=row('Style',sel_('dash',el.dash||'solid',[['solid','solid'],['dashed','dashed'],['dotted','dotted']]))+row('Arrowheads',sel_('heads',el.heads||'none',el.closed?[['none','none'],['mid','arrow in the middle']]:[['none','none'],['end','arrow at the end'],['both','arrows at both ends'],['mid','arrow in the middle']]));
       h+=`<div class="btns"><button data-act="rev">Reverse (R)</button><button data-act="toDyn">Convert to ${el.closed?'periodic orbit':'trajectory'}</button></div><p class="hint">Annotations are never checked and do not snap to the phase portrait.</p>`;}
     else if(el.type==='traj'){h+=row('Start',`<span>${esc(bindingText(el,'start'))}</span>`)+row('End',`<span>${esc(bindingText(el,'end'))}</span>`);
@@ -1550,6 +1682,10 @@ $('props').addEventListener('change',e=>{const t=e.target;
   if(t.hasAttribute('data-fcolor-pick')){applyStyle('fcolor',t.value);return;}
   if(t.hasAttribute('data-toolfcolor-pick')){st.fillColor=t.value;savePrefs();st.panelDirty=true;refresh();return;}
   if(t.hasAttribute('data-stylewidth')){applyStyle('width',t.value);return;}
+  if(t.dataset.sgkind!==undefined||t.dataset.sgdir!==undefined){const el=selEls()[0];if(!el||el.type!=='sigma')return;const before=snapshot();
+    if(t.dataset.sgkind!==undefined){const sg=el.segs[+t.dataset.sgkind];if((sg.kind==='cross')!==(t.value==='cross'))sg.dir=0;sg.kind=t.value;st.selSeg={id:el.id,k:+t.dataset.sgkind};}
+    else{el.segs[+t.dataset.sgdir].dir=+t.value;st.selSeg={id:el.id,k:+t.dataset.sgdir};}
+    st.panelDirty=true;commit(before,'Σ segment changed');return;}
   if(t.hasAttribute('data-symh')){st.symHandles=t.checked;savePrefs();setMsg(t.checked?'Symmetric handles: dragging a handle of a smooth node mirrors it on the other side':'Handles of smooth nodes keep their own lengths');return;}
   if(t.dataset.annotpref){st.annot={...st.annot,[t.dataset.annotpref]:t.value};savePrefs();setMsg('Applies to the annotations drawn next');return;}
   if(t.hasAttribute('data-annotstraight')){st.annotStraight=t.checked;savePrefs();setMsg(t.checked?'Straight: segments snap to horizontal, vertical or 45°':'Straight off');return;}
@@ -1576,6 +1712,7 @@ $('props').addEventListener('click',e=>{const ds=e.target.dataset||{};
   const a=ds.act;if(!a)return;
   if(a==='back'||a==='front'){const el=selEls()[0];if(!el)return;const before=snapshot();doc.elements=doc.elements.filter(x=>x!==el);
     if(a==='back')doc.elements.unshift(el);else doc.elements.push(el);commit(before,a==='back'?'Sent to back':'Brought to front');return;}
+  if(a==='delcut'){const el=selEls()[0];if(el&&el.type==='sigma'&&st.selCut&&el.cuts[st.selCut.i]!=null)sgDelCut(el,st.selCut.i);return;}
   if(a==='delnode'){if(st.selNode)deleteNode();return;}
   if(a==='toAnnot'||a==='toDyn'){convertSelected(a==='toAnnot');return;}
   if(a==='snic'){const sn=st.selNode,el=sn&&byId(sn.id);if(el&&el.type==='cycle')splitCycle(el,sn.i,true);return;}
@@ -1606,10 +1743,11 @@ document.addEventListener('keydown',e=>{
   if(k==='Enter'&&st.pen){finishPen(true);return;}
   if(k==='Escape'){if(st.pen){finishPen(false);return;}closeModals();if(st.tool!=='select')setTool('select');else{st.sel.clear();st.selNode=null;st.panelDirty=true;refresh();}return;}
   if((k==='Delete'||k==='Backspace')&&st.pen){e.preventDefault();st.pen.nodes.pop();if(!st.pen.nodes.length)finishPen(false);else{updatePenBar();renderOverlay();}return;}
+  if((k==='Delete'||k==='Backspace')&&st.selCut){const el=byId(st.selCut.id);e.preventDefault();if(el&&el.type==='sigma'&&el.cuts[st.selCut.i]!=null){sgDelCut(el,st.selCut.i);return;}st.selCut=null;}
   if(k==='Delete'||k==='Backspace'){e.preventDefault();if(st.selNode)deleteNode();else deleteSelection();return;}
   if(k.startsWith('Arrow')&&st.sel.size){e.preventDefault();const s=(e.shiftKey?10:1)/st.view.k;const dx=k==='ArrowLeft'?-s:k==='ArrowRight'?s:0,dy=k==='ArrowUp'?-s:k==='ArrowDown'?s:0;
     const before=snapshot();for(const el of selEls())affine(el,{a:1,b:0,c:0,d:1,e:dx,f:dy});commit(before,'Nudged');return;}
-  const map={a:'annot',f:'fill',g:'region',v:'select',h:'pan',t:'traj',p:'pen','1':'sink','2':'source','3':'saddle','4':'sn',c:'cycle',b:'boundary',l:'label'};
+  const map={d:'sigma',a:'annot',f:'fill',g:'region',v:'select',h:'pan',t:'traj',p:'pen','1':'sink','2':'source','3':'saddle','4':'sn',c:'cycle',b:'boundary',l:'label'};
   if(map[k.toLowerCase()]){setTool(map[k.toLowerCase()]);return;}
   if(k==='r'||k==='R'){reverseSelected();return;}
   if(k==='s'||k==='S'){simplifySelected();return;}
@@ -1628,7 +1766,12 @@ function download(name,data,type){const blob=data instanceof Blob?data:new Blob(
    other browsers fall back to a normal download into the Downloads folder. */
 let fileHandle=null,fileName='phase-portrait.phase.json';
 const baseName=()=>fileName.replace(/\.phase\.json$|\.json$/i,'')||'phase-portrait';
-function updateTitle(){$('fileLbl').textContent=fileHandle||fileName!=='phase-portrait.phase.json'?fileName:'';document.title=(fileHandle?fileName+' – ':'')+'Phase Portrait Sketcher';}
+const appName=()=>fmode()?'Filippov Phase Portrait Sketcher':'Phase Portrait Sketcher';
+function updateTitle(){$('fileLbl').textContent=fileHandle||fileName!=='phase-portrait.phase.json'?fileName:'';document.title=(fileHandle?fileName+' – ':'')+appName();
+  const t=document.querySelector('.title');if(t)t.textContent=appName();}
+/* show or hide the Filippov tools when the kind of drawing changes */
+function applyModeUI(){st.uiMode=fmode();document.body.classList.toggle('fmode',st.uiMode);buildTools();layoutTools();updateTitle();
+  if(!st.uiMode&&st.tool==='sigma')st.tool='select';}
 async function pickTarget(name,desc,mime,ext){
   if(window.showSaveFilePicker){try{return await window.showSaveFilePicker({suggestedName:name,types:[{description:desc,accept:{[mime]:[ext]}}]});}
     catch(e){if(e&&e.name==='AbortError')return null;console.warn(e);}}
@@ -1857,6 +2000,10 @@ function tikz(){const S=50,X=p=>`(${(p.x/S).toFixed(3)},${(-p.y/S).toFixed(3)})`
   L.push(`  traj/.style={line width=${W(W_TRAJ*lb)}},sep/.style={line width=${W(W_SEP*lb)}},cyc/.style={line width=${W(W_CYC*lb)}},bnd/.style={line width=${W(W_BND*lb)},ppbnd}]`);
   const els=doc.elements.slice().sort((a,b)=>(ORDER[a.type]??5)-(ORDER[b.type]??5));
   for(const el of els){const cn=tc(el);
+    if(el.type==='sigma'){for(const pt of sgParts(el)){
+        L.push(`\\draw${opt('line width='+W(SG_W[pt.kind]*lb),'line cap=butt',pt.kind==='rep'&&`dash pattern=on ${W(9*lb)} off ${W(6*lb)}`,cn)} ${X(pt.a)} -- ${X(pt.b)};`);
+        const m=sgMarks(el,pt);for(const [a,b] of m.lines)L.push(`\\draw${opt('line width='+W(1.1*lb),cn)} ${X(a)} -- ${X(b)};`);for(const h of m.heads)L.push(head(h.p,h.t,h.L,h.W,cn));}
+      for(const t of el.cuts||[]){const [a,b]=sgTick(el,t);L.push(`\\draw${opt('line width='+W(1.8*lb),cn)} ${X(a)} -- ${X(b)};`);}continue;}
     if(el.type==='annot'){const w=widthOf(el,W_TRAJ),ak=arrowK(w,W_SEP),da=annotDashArr(el,w);
       const dp=da?(el.dash==='dotted'?`dash pattern=on 0pt off ${W(da[1])},line cap=round`:`dash pattern=on ${W(da[0])} off ${W(da[1])}`):'';
       L.push(`\\draw${opt('line width='+W(w*lb),'line join=round',dp,cn)} ${pathT(el)};`);

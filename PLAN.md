@@ -303,6 +303,11 @@ Implemented:
 * The region bar has **Export ▾**, which opens the export menu (`openExportMenu`). While a region is marked, the menu shows a note at the top, and its labels say "region" instead of "drawing". File names get `-region`, and the status message says "Region exported".
 * Clearing the region (✕) or switching tool restores whole-drawing export. Exports without a region are byte-identical to Round 25.
 
+### Round 27
+> Is it feasible to create a version of this tool that also accommodates piecewise smooth planar ODEs that follow the Filippov convention, … This should be a separate tool … What is most practical?
+
+Implemented as a **Filippov mode** of the same `index.html` (entry `filippov.html` → `index.html?filippov`, drawings carry `doc.mode = 'filippov'`). Request, design, data model (element `sigma`, optional `doc.mode`) and stages are documented separately in [PLAN-filippov.md](PLAN-filippov.md); user guide [HELP-filippov.md](HELP-filippov.md). Standard drawings and exports are unchanged.
+
 ---
 
 ## 2. Feasibility assessment (agreed scope)

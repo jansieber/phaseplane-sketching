@@ -4,6 +4,8 @@ A browser tool for sketching qualitative phase portraits of planar flows, as use
 
 **▶ [Open the app](https://jansieber.github.io/phaseplane-sketching/)** – runs in any modern browser, including iPad and Android tablets.
 
+**▶ [Open the Filippov variant](https://jansieber.github.io/phaseplane-sketching/filippov.html)** – for piecewise-smooth systems (Filippov convention): a discontinuity line Σ with crossing, attracting-sliding and repelling-sliding segments, with its own checks. Work in progress; see [HELP-filippov.md](HELP-filippov.md).
+
 <img src="fish_phase.png" alt="Example phase portrait" width="50%"/>
 
 ## Features
@@ -21,4 +23,5 @@ A browser tool for sketching qualitative phase portraits of planar flows, as use
 
 * [HELP.md](HELP.md) – user guide: tools, keyboard shortcuts, consistency checks, files and export.
 * [PLAN.md](PLAN.md) – requirements, design decisions and implementation notes.
+* [HELP-filippov.md](HELP-filippov.md), [PLAN-filippov.md](PLAN-filippov.md) – the same for the Filippov variant (`filippov.html`, which opens `index.html?filippov`).
 * [phaseplane-examples.json](phaseplane-examples.json) – example drawings; load them via *Library… → Import…*.

@@ -5,6 +5,7 @@ A browser tool for sketching qualitative phase portraits of planar flows, the ki
 * **One file, no installation:** open `index.html` in Chrome, Edge, Firefox or Safari. It works offline from disk.
 * **Native format:** `*.phase.json`, a plain JSON description of the drawing.
 * **Export:** SVG, PNG (3×), TikZ (`.tex`), and PDF via the browser's print dialog.
+* **Piecewise-smooth (Filippov) systems:** use the Filippov variant, `filippov.html`; see [HELP-filippov.md](HELP-filippov.md).
 
 ## Drawing tools
 
