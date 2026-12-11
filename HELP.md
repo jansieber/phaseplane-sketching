@@ -201,4 +201,4 @@ Background fills are never checked.
 * `examples/` – example drawings with previews:
   * `phaseplane-examples.json` – a collection; load it with *Library… → Import…*;
   * `example-bogdanov-takens.phase.json` (+ `.png`, `.pdf`), `fish.phase.json` (+ `fish_phase.png`) – open with *Open…*;
-  * `example-filippov-sliding-disconnection.phase.json` (+ `.png`), `filippov-demo.phase.json` – Filippov drawings (they open in the Filippov tool).
+  * `example-filippov-sliding-disconnection.phase.json` (+ `.png`, `.pdf`), `filippov-demo.phase.json` – Filippov drawings (they open in the Filippov tool).

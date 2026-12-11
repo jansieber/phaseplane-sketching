@@ -336,7 +336,7 @@ Guards added:
 ### Round 30
 > I have moved all png, phase.json, pdf examples to a folder examples and made some updates to README.md. Go through the other links in README.md (and, as needed, other md files) and update all links to the examples.
 
-* All example files now live in `examples/`: `phaseplane-examples.json`, `fish.phase.json` + `fish_phase.png`, `example-bogdanov-takens.*` (incl. a PDF), `example-filippov-sliding-disconnection.*`, and `filippov-demo.phase.json`, which was moved along with them.
+* All example files now live in `examples/`: `phaseplane-examples.json`, `fish.phase.json` + `fish_phase.png`, `example-bogdanov-takens.*` (incl. a PDF), `example-filippov-sliding-disconnection.*` (incl. a PDF), and `filippov-demo.phase.json`, which was moved along with them.
 * Links updated in README.md, HELP.md (examples line and the file list, which now also names the Filippov files) and HELP-filippov.md.
 * File names in earlier rounds of this document are left as they were at the time.
 
